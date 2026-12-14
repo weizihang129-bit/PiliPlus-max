@@ -171,6 +171,9 @@ class AccountManager extends Interceptor {
       'hdslb.com',
       'biliimg.com',
       'site/getCoin',
+      // UP 主名片是「锦上添花」型请求：视频详情里已有 owner 兜底头像与昵称，
+      // 失败时不该弹「服务器异常」；评论区认证补全也走同接口，避免连续弹窗
+      'web-interface/card',
     ];
     String url = err.requestOptions.uri.toString();
     if (kDebugMode) debugPrint('🌹🌹ApiInterceptor: $url\n$err');

@@ -906,36 +906,42 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
     child: Obx(
       () {
         final userStat = introController.userStat.value;
-        final isVip = (userStat.card?.vip?.status ?? 0) > 0;
+        final card = userStat.card;
+        // 名片接口失败时（服务端偶发拒绝），用视频详情里已有的 owner 兜底
+        // 头像与昵称，避免整块空白；粉丝数/视频数只有名片才有，拿不到就不显示，
+        // 不要假装成 0 粉丝 0 视频
+        final owner = introController.videoDetail.value.owner;
+        final isVip = (card?.vip?.status ?? 0) > 0;
         return Row(
           spacing: 10,
           mainAxisSize: .min,
           children: [
             PendantAvatar(
-              userStat.card?.face,
+              card?.face ?? owner?.face,
               size: 35,
               badgeSize: 14,
-              vipStatus: userStat.card?.vip?.status,
-              officialType: userStat.card?.official?.type,
+              vipStatus: card?.vip?.status,
+              officialType: card?.official?.type,
             ),
             Column(
               crossAxisAlignment: .start,
               children: [
                 Text(
-                  userStat.card?.name ?? "",
+                  card?.name ?? owner?.name ?? "",
                   maxLines: 1,
                   overflow: .ellipsis,
                   style: TextStyle(
                     fontSize: 13,
-                    color: isVip && userStat.card?.vip?.type == 2
+                    color: isVip && card?.vip?.type == 2
                         ? colorScheme.vipColor
                         : null,
                   ),
                 ),
-                Text(
-                  '${NumUtils.numFormat(userStat.follower)}粉丝    ${'${NumUtils.numFormat(userStat.archiveCount)}视频'}',
-                  style: TextStyle(fontSize: 12, color: colorScheme.outline),
-                ),
+                if (card != null)
+                  Text(
+                    '${NumUtils.numFormat(userStat.follower)}粉丝    ${'${NumUtils.numFormat(userStat.archiveCount)}视频'}',
+                    style: TextStyle(fontSize: 12, color: colorScheme.outline),
+                  ),
               ],
             ),
           ],

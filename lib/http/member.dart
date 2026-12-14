@@ -338,6 +338,15 @@ abstract final class MemberHttp {
         'mid': mid,
         'photo': false,
       },
+      // 与同文件 memberInfo 对齐：裸请求（无 referer/origin/浏览器 UA）在登录态下
+      // 更容易被服务端打回（表现为 UP 主头像、粉丝数整块空白 + 弹「服务器异常」）
+      options: Options(
+        headers: {
+          'origin': 'https://www.bilibili.com',
+          'referer': 'https://www.bilibili.com/',
+          'user-agent': BrowserUa.pc,
+        },
+      ),
     );
     if (res.data['code'] == 0) {
       return Success(MemberCardInfoData.fromJson(res.data['data']));
