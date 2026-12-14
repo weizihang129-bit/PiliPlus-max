@@ -4,7 +4,6 @@ import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show platformClampingPhysics;
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
-import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/danmaku.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/publish_panel_type.dart';
@@ -137,7 +136,7 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
 
   @override
   Widget build(BuildContext context) {
-    return ViewSafeArea.horizontal(
+    return ViewSafeArea(
       child: Align(
         alignment: Alignment.bottomCenter,
         child: Container(
@@ -168,64 +167,60 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
         ),
       ),
     ),
-    child: CustomScrollView(
+    child: ListView(
       physics: platformClampingPhysics,
-      slivers: [
-        ViewSliverSafeArea.bottom(
-          minTop: 12,
-          minBottom: 12,
-          sliver: SliverList.list(
-            children: [
-              Row(
-                children: [
-                  Text(
-                    '弹幕字号',
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  _buildFontSizeItem(18, '小'),
-                  const SizedBox(width: 5),
-                  _buildFontSizeItem(25, '标准'),
-                ],
+      padding: .only(
+        top: 12,
+        bottom: 12 + MediaQuery.viewPaddingOf(context).bottom,
+      ),
+      children: [
+        Row(
+          children: [
+            Text(
+              '弹幕字号',
+              style: TextStyle(
+                fontSize: 15,
+                color: theme.colorScheme.onSurface,
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Text(
-                    '弹幕样式',
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  _buildPositionItem(1, '滚动'),
-                  const SizedBox(width: 5),
-                  _buildPositionItem(5, '顶部'),
-                  const SizedBox(width: 5),
-                  _buildPositionItem(4, '底部'),
-                ],
+            ),
+            const SizedBox(width: 16),
+            _buildFontSizeItem(18, '小'),
+            const SizedBox(width: 5),
+            _buildFontSizeItem(25, '标准'),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Text(
+              '弹幕样式',
+              style: TextStyle(
+                fontSize: 15,
+                color: theme.colorScheme.onSurface,
               ),
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '弹幕颜色',
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  _buildColorPanel,
-                ],
+            ),
+            const SizedBox(width: 16),
+            _buildPositionItem(1, '滚动'),
+            const SizedBox(width: 5),
+            _buildPositionItem(5, '顶部'),
+            const SizedBox(width: 5),
+            _buildPositionItem(4, '底部'),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '弹幕颜色',
+              style: TextStyle(
+                fontSize: 15,
+                color: theme.colorScheme.onSurface,
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 16),
+            _buildColorPanel,
+          ],
         ),
       ],
     ),

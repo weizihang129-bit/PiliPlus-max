@@ -42,6 +42,11 @@ class _DynamicsTabPageState extends State<DynamicsTabPage>
   }
 
   Future<void> onRefresh() {
+    // UP 栏下拉刷新：退出「只看某个 UP」的状态，回到关注的全部 UP 视频
+    if (widget.dynamicsType == .up && dynamicsController.hostMid != -1) {
+      dynamicsController.hostMid = -1;
+      dynamicsController.currentMid.value = -1;
+    }
     dynamicsController.singleRefresh();
     return controller.onRefresh();
   }
@@ -67,12 +72,15 @@ class _DynamicsTabPageState extends State<DynamicsTabPage>
     );
   }
 
+  /// UP 栏固定单列视频卡（不论是否已选中 UP 主）
+  bool get _forceSingleColumn => widget.dynamicsType == .up;
+
   Widget _buildBody(LoadingState<List<DynamicItemModel>?> loadingState) {
     return switch (loadingState) {
       Loading() => dynSkeleton,
       Success(:final response) =>
         response != null && response.isNotEmpty
-            ? GlobalData().dynamicsWaterfallFlow
+            ? GlobalData().dynamicsWaterfallFlow && !_forceSingleColumn
                   ? SliverMasonryGrid(
                       crossAxisSpacing: 4,
                       gridDelegate: dynGridDelegate,

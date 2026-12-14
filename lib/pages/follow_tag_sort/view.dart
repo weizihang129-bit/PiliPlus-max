@@ -23,14 +23,6 @@ class _FollowTagSortPageState extends State<FollowTagSortPage>
   final List<MemberTagItemModel> _defTags = <MemberTagItemModel>[];
   final List<MemberTagItemModel> _customTags = <MemberTagItemModel>[];
 
-  late EdgeInsets padding;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    padding = .only(bottom: MediaQuery.viewPaddingOf(context).bottom + 100);
-  }
-
   @override
   void initState() {
     super.initState();
@@ -89,7 +81,9 @@ class _FollowTagSortPageState extends State<FollowTagSortPage>
       onReorderItem: onReorderItem,
       proxyDecorator: proxyDecorator,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: padding,
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
+      ),
       header: Column(
         children: _defTags.map((e) => _buildItem(e, enabled: false)).toList(),
       ),

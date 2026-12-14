@@ -11,51 +11,39 @@ class NetworkImgLayer extends StatelessWidget {
   const NetworkImgLayer({
     super.key,
     required this.src,
-    required double this.width,
-    required double this.height,
+    required this.width,
+    required this.height,
     this.type = .def,
+    this.fadeOutDuration = const Duration(milliseconds: 120),
     this.fadeInDuration = const Duration(milliseconds: 120),
-    this.quality = 10,
+    this.quality = 1,
     this.borderRadius = Style.mdRadius,
-    this.placeHolder,
+    this.getPlaceHolder,
     this.fit = .cover,
     this.alignment = .center,
-    this.isCacheWidth = true,
+    this.cacheWidth,
   });
 
-  const NetworkImgLayer.adaptive({
-    super.key,
-    required this.src,
-    this.type = .def,
-    this.fadeInDuration = const Duration(milliseconds: 120),
-    this.quality = 10,
-    this.borderRadius = Style.mdRadius,
-    this.placeHolder,
-    this.fit = .cover,
-    this.alignment = .center,
-    this.isCacheWidth = true,
-  }) : width = null,
-       height = null;
-
   final String? src;
-  final double? width;
-  final double? height;
+  final double width;
+  final double height;
   final ImageType type;
+  final Duration fadeOutDuration;
   final Duration fadeInDuration;
   final int quality;
   final BorderRadius borderRadius;
-  final ValueGetter<Widget?>? placeHolder;
+  final ValueGetter<Widget>? getPlaceHolder;
   final BoxFit fit;
   final Alignment alignment;
-  final bool isCacheWidth;
+  final bool? cacheWidth;
 
   static Color? reduceLuxColor = Pref.reduceLuxColor;
   static bool reduce = false;
 
   @override
   Widget build(BuildContext context) {
-    final isEmote = type == .emote;
-    final isAvatar = type == .avatar;
+    final isEmote = type == ImageType.emote;
+    final isAvatar = type == ImageType.avatar;
     if (src?.isNotEmpty == true) {
       Widget child = _buildImage(context, isEmote: isEmote, isAvatar: isAvatar);
       if (isEmote) {
@@ -66,7 +54,7 @@ class NetworkImgLayer extends StatelessWidget {
         return ClipRRect(borderRadius: borderRadius, child: child);
       }
     } else {
-      return placeHolder?.call() ??
+      return getPlaceHolder?.call() ??
           _placeholder(context, isEmote: isEmote, isAvatar: isAvatar);
     }
   }
@@ -76,22 +64,30 @@ class NetworkImgLayer extends StatelessWidget {
     required bool isEmote,
     required bool isAvatar,
   }) {
+    int? memCacheWidth, memCacheHeight;
+    if (cacheWidth ?? width <= height) {
+      memCacheWidth = width.cacheSize(context);
+    } else {
+      memCacheHeight = height.cacheSize(context);
+    }
     return CachedNetworkImage(
       gaplessPlayback: true,
-      isCacheWidth: isCacheWidth,
-      imageUrl: ImageUtils.thumbnailUrl(src, quality: quality),
+      imageUrl: ImageUtils.thumbnailUrl(src, quality),
       width: width,
       height: height,
+      memCacheWidth: memCacheWidth,
+      memCacheHeight: memCacheHeight,
       fit: fit,
       alignment: alignment,
+      fadeOutDuration: fadeOutDuration,
       fadeInDuration: fadeInDuration,
-      filterQuality: .low,
-      placeholder: (_, _) => placeHolder != null
-          ? placeHolder!()
-          : _placeholder(context, isEmote: isEmote, isAvatar: isAvatar),
+      filterQuality: FilterQuality.low,
+      placeholder: (_, _) =>
+          getPlaceHolder?.call() ??
+          _placeholder(context, isEmote: isEmote, isAvatar: isAvatar),
       errorBuilder: (_, _, _) =>
           _placeholder(context, isEmote: isEmote, isAvatar: isAvatar),
-      colorBlendMode: reduce ? .modulate : null,
+      colorBlendMode: reduce ? BlendMode.modulate : null,
       color: reduce ? reduceLuxColor : null,
     );
   }
@@ -104,20 +100,21 @@ class NetworkImgLayer extends StatelessWidget {
     return Container(
       width: width,
       height: height,
-      clipBehavior: isEmote ? .none : .antiAlias,
+      clipBehavior: isEmote ? Clip.none : Clip.antiAlias,
       decoration: BoxDecoration(
-        shape: isAvatar ? .circle : .rectangle,
+        shape: isAvatar ? BoxShape.circle : BoxShape.rectangle,
         color: ColorScheme.of(context).onInverseSurface.withValues(alpha: 0.4),
         borderRadius: isEmote || isAvatar ? null : borderRadius,
       ),
-      child: Image.asset(
-        gaplessPlayback: true,
-        isAvatar ? Assets.avatarPlaceHolder : Assets.loading,
-        width: width,
-        height: height,
-        cacheWidth: width?.cacheSize(context),
-        colorBlendMode: reduce ? .modulate : null,
-        color: reduce ? reduceLuxColor : null,
+      child: Center(
+        child: Image.asset(
+          isAvatar ? Assets.avatarPlaceHolder : Assets.loading,
+          width: width,
+          height: height,
+          cacheWidth: width.cacheSize(context),
+          colorBlendMode: reduce ? BlendMode.modulate : null,
+          color: reduce ? reduceLuxColor : null,
+        ),
       ),
     );
   }

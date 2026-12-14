@@ -55,7 +55,8 @@ const _kBarMargin = 20.0;
 
 Widget buildSeekPreviewWidget(
   PlPlayerController plPlayerController,
-  ValueGetter<Size> getSize,
+  double maxWidth,
+  double maxHeight,
   ValueGetter<bool> isMounted,
 ) {
   return Obx(
@@ -65,10 +66,6 @@ Widget buildSeekPreviewWidget(
       }
 
       try {
-        final size = getSize();
-        final maxWidth = size.width;
-        final maxHeight = size.height;
-
         final data = plPlayerController.videoShot!.data;
 
         final double scale = PlatformUtils.isDesktop

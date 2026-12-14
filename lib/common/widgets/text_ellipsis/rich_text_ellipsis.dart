@@ -9,13 +9,14 @@ class RichTextEllipsis extends RichText {
     super.textDirection,
     super.softWrap,
     super.overflow,
+    // ignore: deprecated_member_use
+    super.textScaleFactor,
     super.textScaler,
     super.maxLines,
     super.locale,
     super.strutStyle,
     super.textWidthBasis,
     super.textHeightBehavior,
-    super.hyphens,
     super.selectionRegistrar,
     super.selectionColor,
   });
@@ -33,7 +34,6 @@ class RichTextEllipsis extends RichText {
       strutStyle: strutStyle,
       textWidthBasis: textWidthBasis,
       textHeightBehavior: textHeightBehavior,
-      hyphens: hyphens,
       locale: locale ?? Localizations.maybeLocaleOf(context),
       registrar: selectionRegistrar,
       selectionColor: selectionColor,

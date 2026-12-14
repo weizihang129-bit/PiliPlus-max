@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:PiliPlus/common/widgets/color_palette.dart';
 import 'package:PiliPlus/common/widgets/custom_toast.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
-import 'package:PiliPlus/common/widgets/emote_tooltip_builder.dart'
+import 'package:PiliPlus/common/widgets/emote_tooltip.dart'
     show enableEmoteTooltip;
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
@@ -73,7 +73,7 @@ List<SettingsModel> get styleSettings => [
     subtitle: '启用横屏布局与逻辑，平板、折叠屏等可开启；建议全屏方向设为【不改变当前方向】',
     leading: const Icon(Icons.phonelink_outlined),
     setKey: SettingBoxKey.horizontalScreen,
-    defaultVal: GlobalData().horizontalScreen,
+    defaultVal: Pref.horizontalScreen,
     onChanged: _onHorizontalScreenChanged,
   ),
   const SwitchModel(
@@ -192,7 +192,7 @@ List<SettingsModel> get styleSettings => [
     subtitle: '关闭会显示为单列',
     leading: const Icon(Icons.view_array_outlined),
     setKey: SettingBoxKey.dynamicsWaterfallFlow,
-    defaultVal: GlobalData().horizontalScreen,
+    defaultVal: Pref.horizontalScreen,
     needReboot: true,
   ),
   PopupModel(
@@ -741,7 +741,13 @@ Future<void> _showCardWidthDialog(
 
 void _setDynBadge(DynamicBadgeMode value, VoidCallback setState) {
   final mainController = Get.find<MainController>()..dynamicBadgeMode = value;
-  if (value != DynamicBadgeMode.hidden) mainController.getUnreadDynamic();
+  if (value == DynamicBadgeMode.hidden) {
+    // 选「隐藏」立刻把徽标清掉，否则会停在旧数字上直到下次周期检查
+    mainController.clearDynBadge();
+  } else {
+    // 选「红点」/「数字」立刻重算一次，切完就能看到效果
+    mainController.getUnreadDynamic();
+  }
   GStorage.setting
       .put(SettingBoxKey.dynamicBadgeMode, value.index)
       .whenComplete(setState);
@@ -912,7 +918,6 @@ Widget _themeTrailing(ThemeData theme) {
 }
 
 void _onHorizontalScreenChanged(bool value) {
-  GlobalData().horizontalScreen = value;
   if (value) {
     fullMode();
   } else {

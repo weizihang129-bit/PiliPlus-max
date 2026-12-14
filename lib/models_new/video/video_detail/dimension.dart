@@ -2,7 +2,7 @@ class Dimension {
   int? width;
   int? height;
 
-  bool? get isCacheWidth {
+  bool? get cacheWidth {
     if (width != null && height != null) {
       return width! <= height!;
     }

@@ -1,240 +1,174 @@
 <div align="center">
-    <img width="200" height="200" src="assets/images/logo/logo.png">
+    <img width="180" height="180" src="assets/images/logo/logo.png">
 </div>
 
-
-
 <div align="center">
-    <h1>PiliPlus</h1>
+    <h1>PiliPlus max</h1>
+</div>
+
 <div align="center">
 
 中文 | [English](README.en.md)
 
-![GitHub repo size](https://img.shields.io/github/repo-size/bggRGjQaUbCoE/PiliPlus) 
-![GitHub Repo stars](https://img.shields.io/github/stars/bggRGjQaUbCoE/PiliPlus) 
-![GitHub all releases](https://img.shields.io/github/downloads/bggRGjQaUbCoE/PiliPlus/total) 
-</div>
-    <p>使用Flutter开发的BiliBili第三方客户端</p>
-    
-<img src="assets/screenshots/510shots_so.png" width="32%" alt="home" />
-<img src="assets/screenshots/174shots_so.png" width="32%" alt="home" />
-<img src="assets/screenshots/850shots_so.png" width="32%" alt="home" />
-<br/>
-<img src="assets/screenshots/main_screen.png" width="96%" alt="home" />
-<br/>
+![GitHub repo size](https://img.shields.io/github/repo-size/weizihang129-bit/PiliPlus-max)
+![GitHub Repo stars](https://img.shields.io/github/stars/weizihang129-bit/PiliPlus-max)
+![GitHub last commit](https://img.shields.io/github/last-commit/weizihang129-bit/PiliPlus-max)
+![License](https://img.shields.io/badge/license-GPL--3.0-blue)
+
+**当前版本：`2.2.1.48`（versionCode 2026120748）** · 上游基线 `tag 2.2.1`
+
 </div>
 
+<div align="center">
+    <p>使用 Flutter 开发的哔哩哔哩第三方客户端，基于 <a href="https://github.com/bggRGjQaUbCoE/PiliPlus">PiliPlus</a> 二次开发</p>
+
+<img src="assets/screenshots/510shots_so.png" width="32%" alt="搜索" />
+<img src="assets/screenshots/174shots_so.png" width="32%" alt="视频详情与评论" />
+<img src="assets/screenshots/850shots_so.png" width="32%" alt="媒体库" />
+<br/>
+<img src="assets/screenshots/main_screen.png" width="96%" alt="首页 / 动态 / 媒体库" />
+<br/>
+    <p>界面锚定上游 2.2.1 的设计语言；本分支改动的模块见下文各节。</p>
+</div>
 
 <br/>
 
 ## 适配平台
 
-- [x] Android
-- [x] iOS
-- [x] Pad
-- [x] Windows
-- [x] Linux
+- [x] Android（通用包：armv7 + arm64 合一，`applicationId = com.example.piliplus.max`，可与官方 PiliPlus 共存）
+- [x] Windows（x64，包内可执行文件 `PiliPlus max.exe`）
+- [ ] iOS（代码路径在，未出包、未验证）
+- [ ] Pad（同上）
+- [ ] Linux（同上）
 
-[![Packaging status](https://repology.org/badge/vertical-allrepos/piliplus.svg)](https://repology.org/project/piliplus/versions)
+上游五个平台都保留了代码路径；**本仓库只构建并验证前两项**，其余不承诺支持。签名使用 Android Debug，不能覆盖官方包，装前请先卸载同 `applicationId` 的旧版本。
 
-## refactor
+## 这个分支做了什么
 
-- [ ] gRPC [wip]
-- [x] 用户界面
-- [x] 其他
+改动集中在四块：屏蔽与过滤、动态提醒、分区推荐、播放窗口；其余全部沿用上游。
 
-## feat
+### 屏蔽与过滤
 
-- [x] 编辑动态
-- [x] DLNA 投屏
-- [x] 离线缓存/播放
-- [x] 移动端支持点击弹幕悬停，点赞、复制、举报 by [@My-Responsitories](https://github.com/My-Responsitories)
-- [x] 播放音频
-- [x] 跳过番剧片头/片尾
-- [x] 安卓端 `loudnorm` 适配 by [@My-Responsitories](https://github.com/My-Responsitories)
-- [x] Win/Mac 支持极验、短信登录 by [@My-Responsitories](https://github.com/My-Responsitories)
-- [x] 视频截取动图 by [@My-Responsitories](https://github.com/My-Responsitories)
-- [x] AI 原声翻译
-- [x] SuperChat
-- [x] 播放课堂视频
-- [x] 发起投票
-- [x] 发布动态/评论支持`富文本编辑`/`表情显示`/`@用户`
-- [x] 修改消息设置
-- [x] 修改聊天设置
-- [x] 展示折叠消息
-- [x] 查看用户图文
-- [x] 动态话题
-- [x] 直播分区
-- [x] 分享`视频`/`番剧`/`动态`/`专栏`/`直播`至消息
-- [x] 创建/修改/删除关注分组
-- [x] 移除粉丝
-- [x] 直播弹幕发送表情
-- [x] 收藏夹排序
-- [x] 稍后再看 ~~`未看`~~ / `未看完` / ~~`已看完`~~ 分类
-- [x] WebDAV 备份/恢复设置
-- [x] 保存评论/动态
-- [x] 高级弹幕 by [@My-Responsitories](https://github.com/My-Responsitories)
-- [x] 取消/置顶评论
-- [x] 记笔记
-- [x] 多账号支持 by [@My-Responsitories](https://github.com/My-Responsitories)
-- [x] 屏蔽带货动态/评论
-- [x] 互动视频
-- [x] 发评/动态反诈
-- [x] 高能进度条
-- [x] 滑动跳转预览视频缩略图
-- [x] Live Photo
-- [x] 复制/移动/排序收藏夹/稍后再看视频
-- [x] 超分辨率
-- [x] 合并弹幕
-- [x] 会员彩色弹幕
-- [x] 播放全部/继续播放/倒序播放
-- [x] Cookie登录
-- [x] 显示视频分段信息
-- [x] 调节字幕大小
-- [x] 调节全屏弹幕大小
-- [x] 收藏夹/稍后再看多选删除
-- [x] 搜索用户动态
-- [x] 直播弹幕
-- [x] 修改头像/用户名/签名/性别/生日
-- [x] 创建/编辑/删除收藏夹
-- [x] 评论楼中楼查看对话
-- [x] 评论楼中楼定位点击查看的评论
-- [x] 评论楼中楼按热度/时间排序
-- [x] 评论点踩
-- [x] 私信发图
-- [x] 投币动画
-- [x] 取消/追番，更新追番状态
-- [x] 取消/订阅合集
-- [x] SponsorBlock
-- [x] 显示视频完整合集
-- [x] 三连动画
-- [x] 番剧三连
-- [x] 带图评论
-- [x] 视频TAG
-- [x] 筛选搜索
-- [x] 转发动态
-- [x] 合集图片
-- [x] 删除/置顶/撤回私信
-- [x] 举报用户/评论/视频/动态
-- [x] 删除/发布/置顶文本/图片动态
-- [x] 其他
+- [x] 关键词规则支持「纯文本 / 正则」双通道，正则提交前先试构造 `RegExp`，写坏不会让页面崩
+- [x] 屏蔽设置聚合页：原来散在 5 个分组里的 19 项开关收进一页（推荐流 8 / 评论 6 / 动态 2 / 弹幕 2 / 黑名单 1），各原分组只留一行跳转入口
+- [x] 评论等级屏蔽口径：拿不到用户等级时**直接屏蔽**，宁可少看也不放行
+- [x] 弹幕屏蔽改为胶囊式标签：点一下删除、长按编辑、底部通栏添加
+- [x] 分区按标签过滤：热门与分区榜只返回二级分区名、没有标签，改为再查一次视频标签（`?bvid=`，aid 已失效），并发 8
+- [x] 配置迁移：全部沿用原有存储键，升级安装后老配置不丢，首次读取自动迁移到新结构
 
-## opt
+### 动态提醒（底栏数字 / 头像红点 / 左栏红点）
 
-- [x] 专栏界面
-- [x] 私信界面
-- [x] 收藏面板
-- [x] PIP
-- [x] 视频封面
-- [x] 回复界面
-- [x] 系统通知
-- [x] 评论显示
-- [x] 亮度调节
-- [x] 视频播放
-- [x] 视频staff
-- [x] 防止bottomsheet遮挡全屏视频
-- [x] 其他
+- [x] 口径改为「还没刷新过的新视频条数」：服务端红点不区分视频与图文、`update_num` 恒为 0，因此改为本地记录最后看到的视频动态 ID，翻页比 ID 得出条数
+- [x] 显示三档：数字 / 纯红点 / 隐藏，切换即时生效
+- [x] 范围可限定：开启「只算关注栏 UP 与特别关注」后，只统计关注栏这一批（接口单次只给 50 位）与特别关注分组；关闭则补全所有有未读的关注 UP
+- [x] 算不出来就**保持原值**，绝不回退成服务端那个更大的数字
+- [x] 左栏补漏与排序：不在关注栏名单里的未读 UP 提到最前；排序用两轮稳定分区，点掉红点不会跳位
+- [x] 底栏数字、头像红点、左栏红点三者同源，过滤一次同时收窄，避免「底栏有数、左栏没点」
 
-## fix
+### 分区与推荐过滤
 
-- [x] 番剧分集点赞/投币/收藏
-- [x] bugs
+- [x] 推荐流、热门、分区榜三处共用同一套匹配逻辑
+- [x] 标签接口按 `?bvid=` 查询，不再用已失效的 aid
+- [x] 不在推荐列表的取数回调里补拉：末尾无条件 `page++` 会和翻页撞出重复
 
-<br/>
+### AI 总结本地兜底
+
+- [x] 官方 `view/conclusion/get` 只覆盖约两成视频，其余走四级回退
+- [x] 回退顺序：本地缓存（`aiSum:<bvid>_<cid>`）→ 官方返回里内嵌的 `model_result.subtitle` → 播放器自带字幕轨（`ai-zh`）→ 下载最小带宽音轨转写后交 OpenAI 兼容接口
+- [x] 音轨逐个探测：`baseUrl` 与 `backupUrl[0]` 实测多为 404（mcdn、edge 镜像），只剩镜像对象存储返回 206；取最小带宽轨（`id=30216`，64kbps，30 分钟约 14MB）
+- [x] 设置项：总开关、接口地址、API Key、摘要模型、转写模型、仅 Wi-Fi、测试连接、清缓存，**默认全部关闭**，不开与上游行为一致
+- [x] 降级提示分层：无字幕且时长过长、未填 Key、在移动网络下，分别给出不同提示，失败不静默
+
+### 小窗播放（原生实现）
+
+- [x] 系统级悬浮窗，不是应用内浮层；按 Home 回到桌面后仍留在原位，可拖动、贴边吸附、双指缩放宽度
+- [x] 控件：左上关闭、右上回播放页续播、视频区下方一排 −15s / 播放暂停 / +15s，视频区底边有细进度条
+- [x] 信息栏显示「接下来播放」与下一集标题，右侧按钮切下一集；控制层与信息栏自动隐藏，单击画面唤出
+- [x] 取流**原样透传 `url` 与 `backupUrl`** 交给原生逐个探测：playurl 候选里 `os=mcdn` 的 PCDN 地址实测 404，替换 host 会 403（签名绑原 host）
+- [x] 请求带 `fnval=1` 直接拿音视频合一的单文件 MP4（720P，`qn=64`），原生不必再做双流合并
+
+### 修复
+
+- [x] 回复计数：主列表 `count` 恒偏大，改用详情页 `root.count`，显示数再减去已删除条数
+- [x] 置顶归位：动态页与 UP 主页共用同一套置顶排序，两处表现一致
+- [x] 空降助手：默认 `https://bsb.prts.cc`，地址末尾不能带 `/`，否则拼出 `//api`
+- [x] 启动图标：Android 13+ 自适应图标固定白底，避免 Material You 取色把白底染灰
 
 ## 功能
 
-- [x] 推荐视频列表(app端)
-- [x] 最热视频列表
-- [x] 热门直播
-- [x] 番剧列表
-- [x] 屏蔽黑名单内用户视频
-- [x] 无痕模式（播放视为未登录）
-- [x] 游客模式（推荐视为未登录）
+以下为上游既有能力，本仓库未改动，仅作能力概览（完整清单见上游仓库）。
 
+- [x] 视频播放
+  - [x] 双击快进/快退、双击播放/暂停、长按 2 倍速
+  - [x] 垂直调亮度/音量，水平手势快进快退，上滑全屏、下滑退出
+  - [x] 画质、音质、解码格式选择，视频比例与自动全屏
+  - [x] 弹幕、字幕、记忆播放、高能进度条、SponsorBlock
+- [x] 番剧与直播
+  - [x] 番剧列表、分集切换、跳过片头片尾、追番状态
+  - [x] 直播分区、直播弹幕、SuperChat、弹幕表情
 - [x] 用户相关
-  - [x] 粉丝、关注用户、拉黑用户查看
-  - [x] 用户主页查看
-  - [x] 关注/取关用户
-  - [x] 离线缓存
-  - [x] 稍后再看
-  - [x] 观看记录
-  - [x] 我的收藏
-  - [x] 站内私信
-  
-- [x] 动态相关
-  - [x] 全部、投稿、番剧分类查看
-  - [x] 动态评论查看
-  - [x] 动态评论回复功能
-
-- [x] 视频播放相关
-  - [x] 双击快进/快退
-  - [x] 双击播放/暂停
-  - [x] 垂直方向调节亮度/音量
-  - [x] 垂直方向上滑全屏、下滑退出全屏
-  - [x] 水平方向手势快进/快退
-  - [x] 全屏方向设置
-  - [x] 倍速选择/长按2倍速
-  - [x] 硬件加速（视机型而定）
-  - [x] 画质选择（高清画质未解锁）
-  - [x] 音质选择（视视频而定）
-  - [x] 解码格式选择（视视频而定）
-  - [x] 弹幕
-  - [x] 字幕
-  - [x] 记忆播放
-  - [x] 视频比例：高度/宽度适应、填充、包含等
-     
-- [x] 搜索相关
-  - [x] 热搜
-  - [x] 搜索历史
-  - [x] 默认搜索词
-  - [x] 投稿、番剧、直播间、用户搜索
-  - [x] 视频搜索排序、按时长筛选
-    
-- [x] 视频详情页相关
-  - [x] 视频选集(分p)切换
-  - [x] 点赞、投币、收藏/取消收藏
-  - [x] 相关视频查看
-  - [x] 评论用户身份标识
-  - [x] 评论(排序)查看、二楼评论查看
-  - [x] 主楼、二楼评论回复功能
-  - [x] 评论点赞
-  - [x] 评论笔记图片查看、保存
-
-- [x] 设置相关
-  - [x] 画质、音质、解码方式预设      
-  - [x] 图片质量设定
-  - [x] 主题模式：亮色/暗色/跟随系统
-  - [x] 震动反馈(可选)
-  - [x] 高帧率
-  - [x] 自动全屏
-  - [x] 横屏适配
-- [ ] 等等
-
-<br/>
+  - [x] 关注/粉丝/黑名单查看，关注分组创建与修改
+  - [x] 个人主页、动态、投稿、收藏夹
+  - [x] 观看记录、稍后再看、离线缓存
+- [x] 动态与评论
+  - [x] 全部/投稿/番剧分类，转发、编辑、话题、投票
+  - [x] 评论楼中楼、按热度/时间排序、点踩、带图评论、举报
+- [x] 搜索
+  - [x] 热搜、搜索历史、默认搜索词
+  - [x] 投稿、番剧、直播间、用户搜索，排序与时长筛选
+- [x] 消息
+  - [x] 私信发图、删除/置顶/撤回、折叠消息
+  - [x] 分享视频/番剧/动态/专栏/直播至消息
+- [x] 设置与其他
+  - [x] 主题模式（亮色/暗色/跟随系统）、Material You、高帧率、震动反馈
+  - [x] 画中画、DLNA 投屏、超分辨率、WebDAV 备份与恢复
+  - [x] 多账号、游客模式、无痕模式
 
 ## 下载
 
-可以从 [Releases](https://github.com/bggRGjQaUbCoE/PiliPlus/releases) 下载，或克隆仓库拉取代码后在本地编译。
+**本仓库不发布 Release，也没有公开的安装包下载地址。** 上游的 Releases 属于上游项目，与本仓库无关。需要安装包时从源码自行构建：
+
+```bash
+bash tools/bump-version.sh          # 版本 +1，同步 android / pubspec / pili_release.json
+bash tools/build-apk-universal.sh   # 通用 APK，约 8–10 分钟
+flutter build windows --release     # Windows，先关掉正在运行的 exe
+python tools/pack-win.py            # 打 zip
+```
+
+依赖自备：Flutter 3.47.9、JDK 17+、Android SDK build-tools 35+、Visual Studio C++ 工具链。
+
+`pili_release.json` 不入库，新克隆的仓库没有这个文件，跑一次 `tools/bump-version.sh` 会生成；构建必须带 `--dart-define-from-file=pili_release.json`。
+
+## 已知限制
+
+- AI 总结的「音轨直传第三方转写服务」只在部分供应商实测通过，失败时给降级提示，不会静默失败
+- 动态红点被点开后下拉刷新会重新亮起——服务端没有已读接口
+- 小窗的贴边吸附在部分定制 ROM 上受系统悬浮窗权限限制
+- 除 Android、Windows 外，本仓库没有其他平台的构建产物
 
 <br/>
 
 ## 声明
 
-此项目（PiliPlus）是个人为了兴趣而开发，仅用于学习和测试，请于下载后24小时内删除。
-所用API皆从官方网站收集，不提供任何破解内容。
+此项目是个人为了兴趣而开发，仅用于学习和测试，请于下载后 24 小时内删除。
+
+所用 API 皆从官方公开站点收集，不提供任何破解内容，不绕过付费或会员限制，不提供也不分发视频内容，请支持正版。
+
+本项目与哔哩哔哩官方无关，与上游 PiliPlus 亦无隶属关系；问题请提给本仓库，不要打扰上游作者。
+
+上游与本仓库均为 **GPL-3.0**：根目录 `LICENSE` 来自上游未改动，二次分发请保持开源并保留上游版权声明；界面与交互设计的著作权归上游作者，本分支新增代码同样以 GPL-3.0 发布。
+
 在此致敬原作者：[guozhigq/pilipala](https://github.com/guozhigq/pilipala)
-在此致敬上游作者：[orz12/PiliPalaX](https://github.com/orz12/PiliPalaX)
-本仓库做了更激进的修改，感谢原作者的开源精神。
+在此致敬上游作者：[orz12/PiliPalaX](https://github.com/orz12/PiliPalaX) 与 [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus)
 
 感谢使用
-
 
 <br/>
 
 ## 致谢
 
 - [bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect)
+- [PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus)
 - [flutter_meedu_videoplayer](https://github.com/zezo357/flutter_meedu_videoplayer)
 - [media-kit](https://github.com/media-kit/media-kit)
 - [dio](https://pub.dev/packages/dio)
@@ -246,10 +180,10 @@
 
 ## Star History
 
-<a href="https://star-history.dera.page/#bggRGjQaUbCoE/PiliPlus&Date">
+<a href="https://star-history.dera.page/#weizihang129-bit/PiliPlus-max&Date">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=bggRGjQaUbCoE/PiliPlus&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=bggRGjQaUbCoE/PiliPlus&type=Date" />
-   <img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=bggRGjQaUbCoE/PiliPlus&type=Date" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=weizihang129-bit/PiliPlus-max&type=Date&theme=dark" />
+   <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=weizihang129-bit/PiliPlus-max&type=Date" />
+   <img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=weizihang129-bit/PiliPlus-max&type=Date" />
  </picture>
 </a>

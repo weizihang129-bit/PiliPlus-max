@@ -27,8 +27,8 @@ import 'package:share_plus/share_plus.dart';
 abstract final class ImageUtils {
   static bool silentDownImg = Pref.silentDownImg;
   static final _albumPath = Platform.isAndroid
-      ? 'Pictures/${Constants.appName}'
-      : Constants.appName;
+      ? 'Pictures/${Constants.appId}'
+      : Constants.appId;
 
   // 图片分享
   static Future<void> onShareImg(String url) async {
@@ -178,8 +178,7 @@ abstract final class ImageUtils {
         }
         await SaverGallery.saveFiles(saveList, skipIfExists: false);
       } else {
-        final uri = await FilePicker.pickDirectory();
-        final dst = uri?.toFilePath();
+        final dst = await FilePicker.getDirectoryPath();
         if (dst == null) {
           SmartDialog.showToast('取消保存');
           return false;
@@ -200,9 +199,9 @@ abstract final class ImageUtils {
     r'\.(jpg|jpeg|png|webp|gif|avif)$',
     caseSensitive: false,
   );
-  static String safeThumbnailUrl(String? src, {int quality = 1}) {
+  static String safeThumbnailUrl(String? src) {
     if (src != null && _suffixRegex.hasMatch(src)) {
-      return thumbnailUrl(src, quality: quality);
+      return thumbnailUrl(src);
     }
     return src.http2https;
   }
@@ -211,23 +210,23 @@ abstract final class ImageUtils {
     r'(@(\d+[a-z]_?)*)(\..*)?$',
     caseSensitive: false,
   );
-  static String thumbnailUrl(String? src, {int quality = 1}) {
-    if (src != null && quality != 100) {
-      quality = math.max(quality, GlobalData().imgQuality);
+  static String thumbnailUrl(String? src, [int maxQuality = 1]) {
+    if (src != null && maxQuality != 100) {
+      maxQuality = math.max(maxQuality, GlobalData().imgQuality);
       bool hasMatch = false;
       src = src.splitMapJoin(
         _thumbRegex,
         onMatch: (match) {
           hasMatch = true;
           String suffix = match.group(3) ?? '.webp';
-          return '${match.group(1)}_${quality}q$suffix';
+          return '${match.group(1)}_${maxQuality}q$suffix';
         },
         onNonMatch: (String str) {
           return str;
         },
       );
       if (!hasMatch) {
-        src += '@${quality}q.webp';
+        src += '@${maxQuality}q.webp';
       }
     }
     return src.http2https;

@@ -1,60 +1,187 @@
 <div align="center">
-    <img width="200" height="200" src="assets/images/logo/logo.png" alt="PiliPlus logo">
-    <h1>PiliPlus</h1>
+    <img width="180" height="180" src="assets/images/logo/logo.png">
+</div>
+
+<div align="center">
+    <h1>PiliPlus max</h1>
 </div>
 
 <div align="center">
 
 [中文](README.md) | English
 
-![GitHub repo size](https://img.shields.io/github/repo-size/bggRGjQaUbCoE/PiliPlus)
-![GitHub Repo stars](https://img.shields.io/github/stars/bggRGjQaUbCoE/PiliPlus)
-![GitHub all releases](https://img.shields.io/github/downloads/bggRGjQaUbCoE/PiliPlus/total)
+![GitHub repo size](https://img.shields.io/github/repo-size/weizihang129-bit/PiliPlus-max)
+![GitHub Repo stars](https://img.shields.io/github/stars/weizihang129-bit/PiliPlus-max)
+![GitHub last commit](https://img.shields.io/github/last-commit/weizihang129-bit/PiliPlus-max)
+![License](https://img.shields.io/badge/license-GPL--3.0-blue)
+
+**Current version: `2.2.1.48` (versionCode 2026120748)** · upstream baseline `tag 2.2.1`
 
 </div>
 
 <div align="center">
-    <p>A third-party Bilibili client built with Flutter</p>
+    <p>A third-party bilibili client built with Flutter, forked from <a href="https://github.com/bggRGjQaUbCoE/PiliPlus">PiliPlus</a></p>
 
-<img src="assets/screenshots/510shots_so.png" width="32%" alt="PiliPlus mobile screenshot" />
-<img src="assets/screenshots/174shots_so.png" width="32%" alt="PiliPlus mobile screenshot" />
-<img src="assets/screenshots/850shots_so.png" width="32%" alt="PiliPlus mobile screenshot" />
+<img src="assets/screenshots/510shots_so.png" width="32%" alt="Search" />
+<img src="assets/screenshots/174shots_so.png" width="32%" alt="Video detail and comments" />
+<img src="assets/screenshots/850shots_so.png" width="32%" alt="Media library" />
 <br/>
-<img src="assets/screenshots/main_screen.png" width="96%" alt="PiliPlus desktop screenshot" />
+<img src="assets/screenshots/main_screen.png" width="96%" alt="Home / Dynamics / Media library" />
 <br/>
+    <p>The UI follows the upstream 2.2.1 design language; modules changed in this fork are listed below.</p>
 </div>
 
 <br/>
 
+## Supported platforms
+
+- [x] Android (universal APK, armv7 + arm64 in one; `applicationId = com.example.piliplus.max`, installs alongside official PiliPlus)
+- [x] Windows (x64, executable `PiliPlus max.exe`)
+- [ ] iOS (code present, never built or verified)
+- [ ] Pad (same)
+- [ ] Linux (same)
+
+Upstream keeps code paths for five platforms; **this repository only builds and verifies the first two**, and promises nothing for the rest. Builds are signed with the Android debug key, so they cannot overwrite the official app — uninstall any older package with the same `applicationId` first.
+
+## What this fork changes
+
+Four areas: blocking and filtering, dynamics notifications, ranking feeds, and the playback window. Everything else is upstream.
+
+### Blocking and filtering
+
+- [x] Keyword rules support both plain text and regular expressions; a regex is compiled once before saving, so a bad pattern never breaks a page
+- [x] A single blocking settings page gathers 19 switches that used to be scattered over 5 sections (recommend feed 8 / comments 6 / dynamics 2 / danmaku 2 / blocklist 1), and each original section keeps one link row
+- [x] The comment level filter blocks whenever the user level cannot be resolved — less content rather than leaked content
+- [x] Danmaku blocking uses capsule chips: tap to delete, long-press to edit, add from a full-width bar
+- [x] Popular and ranking feeds only return a second-level category name with no tags, so keyword filtering fetches video tags again (`?bvid=`; `aid` no longer works), 8 requests in flight
+- [x] Configuration migration: all existing storage keys are reused, so upgrades keep old settings and migrate to the new rule format on first read
+
+### Dynamics notifications (tab badge / avatar dot / sidebar dots)
+
+- [x] The counted quantity is "new videos not refreshed yet": the server dot does not distinguish videos from image posts and `update_num` is always 0, so the app records the last seen video dynamic ID locally and pages until it reaches it
+- [x] Three display modes: number, plain dot, hidden — applied immediately
+- [x] Scope can be narrowed: with "only count followed creators in the sidebar and favourites" enabled, only that batch (the endpoint returns 50 at a time) plus the favourites group is counted; disabled, it fills in every followed creator with unread items
+- [x] When the count cannot be computed the previous value is **kept**; it never falls back to the larger server number
+- [x] Sidebar gap filling and ordering: unread creators missing from the sidebar list are moved to the front; ordering uses a two-pass stable partition, so clearing a dot does not reshuffle rows
+- [x] Tab badge, avatar dot and sidebar dots share one source, so a single filter narrows all three and avoids "a number in the tab but no dot in the sidebar"
+
+### Ranking and recommend filtering
+
+- [x] Recommend, popular and ranking feeds share one matching implementation
+- [x] Tag lookups use `?bvid=` instead of the retired `aid`
+- [x] No extra fetching inside the recommend list callback: its trailing unconditional `page++` collides with pagination and produces duplicates
+
+### Local AI summary fallback
+
+- [x] The official `view/conclusion/get` covers roughly 20% of videos; the rest falls back through four levels
+- [x] Order: local cache (`aiSum:<bvid>_<cid>`) → the `model_result.subtitle` embedded in the official response → the player's own `ai-zh` subtitle track → download the lowest-bitrate audio track, transcribe, then summarise through an OpenAI-compatible endpoint
+- [x] Audio tracks are probed one by one: `baseUrl` and `backupUrl[0]` mostly return 404 (mcdn and edge mirrors), and only the mirror object storage answers 206; the smallest track is `id=30216` at 64 kbps, about 14 MB for 30 minutes
+- [x] Settings: master switch, endpoint, API key, summary model, transcription model, Wi-Fi only, test connection, clear cache — **all off by default**, so behaviour matches upstream until enabled
+- [x] Layered fallback messages for long videos without subtitles, a missing API key, and mobile networks; failures are never silent
+
+### Mini window (native)
+
+- [x] A system overlay window, not an in-app layer; it stays on screen after pressing Home, can be dragged, snaps to edges and resizes by pinching
+- [x] Controls: close at the top left, back to the player at the top right, and a row of −15 s / play-pause / +15 s under the video area with a thin progress line along its bottom edge
+- [x] The info bar shows "up next" with the following episode title and a button to switch; controls and info bar auto-hide and reappear on tap
+- [x] Stream URLs are passed through **verbatim** (`url` and `backupUrl`) and probed natively: the `os=mcdn` PCDN candidates in playurl return 404, and swapping the host returns 403 because signatures are bound to the original host
+- [x] Requesting `fnval=1` yields a single MP4 with audio and video muxed (720p, `qn=64`), so the native player needs no stream merging
+
+### Fixes
+
+- [x] Reply counts: the list `count` is always too high, so the detail page `root.count` is used and deleted replies are subtracted from the displayed number
+- [x] Pinned dynamics: the dynamics page and creator pages share one ordering implementation, so both behave the same
+- [x] Timestamp-jump helper: defaults to `https://bsb.prts.cc`; a trailing `/` in the address produces `//api` and breaks it
+- [x] Launcher icon: adaptive icons on Android 13+ are pinned to a white background so Material You cannot tint it grey
+
+## Features
+
+The following capabilities come from upstream and are unchanged in this repository; this is an overview only (the full list lives upstream).
+
+- [x] Video playback
+  - [x] Double-tap to seek, double-tap to play or pause, long-press for 2x speed
+  - [x] Vertical gesture for brightness and volume, horizontal for seeking, swipe up for fullscreen and down to exit
+  - [x] Quality, audio quality and decoder selection, aspect ratio and auto-fullscreen
+  - [x] Danmaku, subtitles, resume position, highlight progress bar, SponsorBlock
+- [x] Anime and live
+  - [x] Anime list, episode switching, skip opening and ending, follow status
+  - [x] Live categories, live danmaku, SuperChat, danmaku emoji
+- [x] Users
+  - [x] Followers, following and blocklist, following groups
+  - [x] Profile pages, dynamics, submissions, favourites
+  - [x] Watch history, watch later, offline caching
+- [x] Dynamics and comments
+  - [x] All / video / anime tabs, repost, edit, topics, polls
+  - [x] Nested comment threads, sorting by heat or time, downvote, image comments, reporting
+- [x] Search
+  - [x] Trending searches, history, default query
+  - [x] Video, anime, live room and user search, sorting and duration filters
+- [x] Messages
+  - [x] Image messages, delete / pin / recall, collapsed messages
+  - [x] Share videos, anime, dynamics, articles and live rooms into messages
+- [x] Settings and others
+  - [x] Theme (light / dark / system), Material You, high refresh rate, haptics
+  - [x] Picture-in-picture, DLNA casting, super resolution, WebDAV backup and restore
+  - [x] Multiple accounts, guest mode, incognito mode
+
 ## Download
 
-Download a build from [Releases](https://github.com/bggRGjQaUbCoE/PiliPlus/releases), or clone the repository and build it locally.
+**This repository publishes no releases and has no public download link.** Upstream releases belong to the upstream project and are unrelated to this fork. To install, build from source:
+
+```bash
+bash tools/bump-version.sh          # bump version, syncs android / pubspec / pili_release.json
+bash tools/build-apk-universal.sh   # universal APK, about 8–10 minutes
+flutter build windows --release     # close any running instance first
+python tools/pack-win.py            # package the zip
+```
+
+Requirements: Flutter 3.47.9, JDK 17+, Android SDK build-tools 35+, Visual Studio C++ toolchain.
+
+`pili_release.json` is not committed, so a fresh clone lacks it; running `tools/bump-version.sh` once generates it, and builds must pass `--dart-define-from-file=pili_release.json`.
+
+## Known limitations
+
+- Sending audio directly to a third-party transcription service only works with some providers; failures surface a fallback message instead of failing silently
+- A dynamics dot reappears after pull-to-refresh once opened — the server exposes no read state
+- Edge snapping of the mini window depends on system overlay permission and may be restricted on some vendor ROMs
+- No build artefacts exist for platforms other than Android and Windows
+
+<br/>
 
 ## Disclaimer
 
-PiliPlus is a personal project developed for educational purposes, intended only for learning and testing. Please delete it within 24 hours of downloading.
-All APIs used were collected from the official website. This project does not provide any cracked content.
+This project is a personal, for-fun project for learning and testing only; delete it within 24 hours of downloading.
 
-Credit to the original project: [guozhigq/pilipala](https://github.com/guozhigq/pilipala).
-Credit to the upstream project: [orz12/PiliPalaX](https://github.com/orz12/PiliPalaX).
-This repository makes more extensive changes. Thank you to the original authors for sharing their work as open source.
+All APIs are collected from official public endpoints. No cracking, no bypassing of paid or membership restrictions, no hosting or distributing video content; please support the official service.
 
-Thank you for using PiliPlus.
+This project is not affiliated with bilibili, nor with upstream PiliPlus. Report issues here, not to the upstream authors.
+
+Upstream and this fork are both **GPL-3.0**: the root `LICENSE` comes from upstream unchanged, redistributions must stay open and keep the upstream copyright notices. UI and interaction design remain the work of the upstream authors; new code in this fork is released under the same licence.
+
+Thanks to the original author: [guozhigq/pilipala](https://github.com/guozhigq/pilipala)
+Thanks to the upstream authors: [orz12/PiliPalaX](https://github.com/orz12/PiliPalaX) and [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus)
+
+<br/>
 
 ## Acknowledgements
 
 - [bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect)
+- [PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus)
 - [flutter_meedu_videoplayer](https://github.com/zezo357/flutter_meedu_videoplayer)
 - [media-kit](https://github.com/media-kit/media-kit)
 - [dio](https://pub.dev/packages/dio)
-- And others
+- and more
+
+<br/>
+<br/>
+<br/>
 
 ## Star History
 
-<a href="https://star-history.dera.page/#bggRGjQaUbCoE/PiliPlus&Date">
+<a href="https://star-history.dera.page/#weizihang129-bit/PiliPlus-max&Date">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=bggRGjQaUbCoE/PiliPlus&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=bggRGjQaUbCoE/PiliPlus&type=Date" />
-   <img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=bggRGjQaUbCoE/PiliPlus&type=Date" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=weizihang129-bit/PiliPlus-max&type=Date&theme=dark" />
+   <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=weizihang129-bit/PiliPlus-max&type=Date" />
+   <img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=weizihang129-bit/PiliPlus-max&type=Date" />
  </picture>
 </a>

@@ -13,7 +13,7 @@ abstract final class UrlUtils {
     String? redirectUrl;
     try {
       final response = await Request.dio.head(
-        url,
+        url.endsWith('/') ? url : '$url/',
         options: Options(
           followRedirects: false,
           validateStatus: (status) => 200 <= status! && status < 400,

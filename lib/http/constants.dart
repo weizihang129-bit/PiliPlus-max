@@ -14,5 +14,9 @@ abstract final class HttpString {
   static const String accountBaseUrl = 'https://account.bilibili.com';
   static const String mallBaseUrl = 'https://mall.bilibili.com';
 
-  static const String sponsorBlockBaseUrl = 'https://www.bsbsb.top';
+  /// 空降助手服务器默认地址。
+  /// 原地址 https://www.bsbsb.top 已于 2026-12-04 合规停服（/api/* 至今 404），
+  /// 现由同一套后端的 bsb.prts.cc 提供服务；备用站见设置页预设按钮。
+  static const String sponsorBlockBaseUrl = 'https://bsb.prts.cc';
+  static const String sponsorBlockBackupUrl = 'https://bsb.mugendaimewtype.com';
 }

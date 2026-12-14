@@ -1,7 +1,6 @@
 import 'dart:io' show Platform;
 
-import 'package:PiliPlus/common/widgets/icon/custom_icons.dart';
-import 'package:PiliPlus/grpc/reply.dart';
+import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/models/common/reply/reply_sort_type.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
@@ -63,38 +62,18 @@ List<SettingsModel> get replySettings => [
       setKey: SettingBoxKey.biliSendCommAntifraud,
       defaultVal: false,
     ),
-  SwitchModel(
-    title: '屏蔽带货评论',
-    leading: const Icon(CustomIcons.shopping_bag_not_interested),
-    setKey: SettingBoxKey.antiGoodsReply,
-    defaultVal: false,
-    onChanged: (value) => ReplyGrpc.antiGoodsReply = value,
-  ),
-  const NormalModel(
-    title: '屏蔽评论@数量',
-    getSubtitle: _replyAtBlockSubtitle,
-    leading: Icon(Icons.pin_outlined),
-    onTap: _showReplyAtBlockDialog,
+  NormalModel(
+    title: '屏蔽与过滤',
+    subtitle: '关键词、等级、@数量、带货等已集中到「屏蔽设置」',
+    leading: const Icon(Icons.block),
+    onTap: (context, setState) => Get.toNamed('/settingBan'),
   ),
   const SwitchModel(
-    title: '屏蔽只包含@的评论',
-    leading: Icon(Icons.alternate_email),
-    setKey: SettingBoxKey.blockAtOnlyReply,
-    onChanged: _onBlockAtOnlyReplyChanged,
-  ),
-  const SwitchModel(
-    title: '屏蔽复制简介评论',
-    leading: Icon(Icons.summarize),
-    setKey: SettingBoxKey.filterIntro,
-    defaultVal: false,
-  ),
-  getBanWordModel(
-    title: '评论关键词过滤',
-    key: SettingBoxKey.banWordForReply,
-    onChanged: (value) {
-      ReplyGrpc.replyRegExp = value;
-      ReplyGrpc.enableFilter = value.pattern.isNotEmpty;
-    },
+    title: '「共N条回复」按实际可见数显示',
+    subtitle: '与点开后能看到的条数一致，每条多一次轻量请求',
+    leading: Icon(Icons.numbers),
+    setKey: SettingBoxKey.replyCountExact,
+    defaultVal: true,
   ),
   NormalModel(
     title: '线程式评论折叠阈值',
@@ -177,69 +156,6 @@ void _showReplyLengthDialog(BuildContext context, VoidCallback setState) {
     ),
   );
 }
-
-String _replyAtBlockSubtitle() {
-  final blockReplyAtCount = Pref.blockReplyAtCount;
-  if (blockReplyAtCount == null) {
-    return '禁用';
-  }
-  return '屏蔽$blockReplyAtCount个@及以上的评论';
-}
-
-Future<void> _showReplyAtBlockDialog(
-  BuildContext context,
-  VoidCallback setState,
-) async {
-  void onChanged([int? value]) {
-    Get.back();
-    ReplyGrpc.blockReplyAtCount = value;
-    GStorage.setting
-        .put(SettingBoxKey.blockReplyAtCount, value)
-        .whenComplete(setState);
-  }
-
-  var countStr = Pref.blockReplyAtCount?.toString();
-  await showDialog<String>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('屏蔽@的数量'),
-      content: TextFormField(
-        autofocus: true,
-        keyboardType: .number,
-        initialValue: countStr,
-        onChanged: (value) => countStr = value,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      ),
-      actions: [
-        TextButton(
-          onPressed: onChanged,
-          child: const Text('禁用'),
-        ),
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
-          ),
-        ),
-        TextButton(
-          onPressed: () {
-            try {
-              final count = int.parse(countStr!);
-              onChanged(count > 0 ? count : null);
-            } catch (e) {
-              SmartDialog.showToast(e.toString());
-            }
-          },
-          child: const Text('确认'),
-        ),
-      ],
-    ),
-  );
-}
-
-void _onBlockAtOnlyReplyChanged(bool value) =>
-    ReplyGrpc.blockAtOnlyReply = value;
 
 Future<void> _showReplyDepthDialog(
   BuildContext context,

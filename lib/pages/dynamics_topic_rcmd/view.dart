@@ -29,7 +29,7 @@ class _DynTopicRcmdPageState extends State<DynTopicRcmdPage> {
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            ViewSliverSafeArea.all(
+            ViewSliverSafeArea(
               sliver: Obx(() => _buildBody(_controller.loadingState.value)),
             ),
           ],

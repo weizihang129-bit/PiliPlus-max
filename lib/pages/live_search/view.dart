@@ -56,7 +56,7 @@ class _LiveSearchPageState extends State<LiveSearchPage> {
           },
         ),
       ),
-      body: ViewSafeArea.horizontal(
+      body: ViewSafeArea(
         child: Obx(() {
           return Opacity(
             opacity: _controller.hasData.value ? 1 : 0,

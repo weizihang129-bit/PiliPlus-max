@@ -5,8 +5,6 @@ import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show ReloadScrollPhysics;
 import 'package:PiliPlus/common/widgets/sliver/sliver_floating_header.dart';
-import 'package:PiliPlus/common/widgets/view_safe_area.dart';
-import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/member/contribute_type.dart';
 import 'package:PiliPlus/models_new/space/space_archive/item.dart';
@@ -139,10 +137,12 @@ class _MemberVideoState extends State<MemberVideo>
   Widget build(BuildContext context) {
     super.build(context);
     final theme = Theme.of(context);
+    final padding = MediaQuery.viewPaddingOf(context);
     Widget child = CustomScrollView(
       physics: ReloadScrollPhysics(controller: _controller),
       slivers: [
-        ViewSliverSafeArea.bottom(
+        SliverPadding(
+          padding: EdgeInsets.only(bottom: padding.bottom + 100),
           sliver: Obx(
             () => _buildBody(theme, _controller.loadingState.value),
           ),
@@ -156,9 +156,11 @@ class _MemberVideoState extends State<MemberVideo>
           () => !_controller.isLocating
               ? SlideTransition(
                   position: fabAnimation,
-                  child: ViewSafeArea.bottom(
-                    minRight: kFloatingActionButtonMargin,
-                    minBottom: kFloatingActionButtonMargin,
+                  child: Padding(
+                    padding: .only(
+                      right: kFloatingActionButtonMargin,
+                      bottom: kFloatingActionButtonMargin + padding.bottom,
+                    ),
                     child: FloatingActionButton.extended(
                       onPressed: () {
                         final fromViewAid = _controller.fromViewAid;

@@ -1,6 +1,5 @@
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
-import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/sponsor_block.dart';
@@ -305,12 +304,37 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
     },
   );
 
+  /// 规范化用户填写的服务器地址：去首尾空白、去尾部斜杠、缺协议补 https。
+  /// 请求层是「地址 + /api/xxx」直拼，带尾斜杠会拼出 `//api/...` 而 404。
+  static String _normalizeServer(String input) {
+    var server = input.trim();
+    while (server.endsWith('/')) {
+      server = server.substring(0, server.length - 1);
+    }
+    if (server.isEmpty) {
+      return HttpString.sponsorBlockBaseUrl;
+    }
+    if (!server.startsWith('http://') && !server.startsWith('https://')) {
+      server = 'https://$server';
+    }
+    return server;
+  }
+
   Widget _blockServerItem(
     ThemeData theme,
     TextStyle titleStyle,
     TextStyle subTitleStyle,
   ) => Builder(
     builder: (context) {
+      void apply(String server) {
+        _blockServer = _normalizeServer(server);
+        setting.put(SettingBoxKey.blockServer, _blockServer);
+        AccountManager.blockServer = _blockServer;
+        _checkServerStatus();
+        _getUserInfo();
+        (context as Element).markNeedsBuild();
+      }
+
       return ListTile(
         dense: true,
         onTap: () {
@@ -319,19 +343,52 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
             context: context,
             builder: (_) => AlertDialog(
               title: Text('服务器地址', style: titleStyle),
-              content: TextFormField(
-                keyboardType: TextInputType.url,
-                controller: _textController,
-                autofocus: true,
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextFormField(
+                    keyboardType: TextInputType.url,
+                    controller: _textController,
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      helperText: '可省略 https://，末尾斜杠会自动去掉',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton(
+                        onPressed: () {
+                          Get.back();
+                          apply(HttpString.sponsorBlockBaseUrl);
+                        },
+                        child: const Text(
+                          '主用 bsb.prts.cc',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      OutlinedButton(
+                        onPressed: () {
+                          Get.back();
+                          apply(HttpString.sponsorBlockBackupUrl);
+                        },
+                        child: const Text(
+                          '备用 bsb.mugendaimewtype.com',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
               actions: [
                 TextButton(
                   onPressed: () {
                     Get.back();
-                    _blockServer = HttpString.sponsorBlockBaseUrl;
-                    setting.put(SettingBoxKey.blockServer, _blockServer);
-                    AccountManager.blockServer = _blockServer;
-                    (context as Element).markNeedsBuild();
+                    apply(HttpString.sponsorBlockBaseUrl);
                   },
                   child: const Text('重置'),
                 ),
@@ -347,12 +404,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                 TextButton(
                   onPressed: () {
                     Get.back();
-                    _blockServer = _textController.text;
-                    setting.put(SettingBoxKey.blockServer, _blockServer);
-                    AccountManager.blockServer = _blockServer;
-                    _checkServerStatus();
-                    _getUserInfo();
-                    (context as Element).markNeedsBuild();
+                    apply(_textController.text);
                   },
                   child: const Text('确定'),
                 ),
@@ -517,7 +569,11 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
           dividerL,
           SliverToBoxAdapter(child: _aboutItem(titleStyle, subTitleStyle)),
           dividerL,
-          const ViewSliverSafeArea.bottom(minBottom: 55),
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 55 + MediaQuery.viewPaddingOf(context).bottom,
+            ),
+          ),
         ],
       ),
     );

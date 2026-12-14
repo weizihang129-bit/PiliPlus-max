@@ -4,8 +4,6 @@ import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
-import 'package:PiliPlus/common/widgets/view_safe_area.dart';
-import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/grpc/bilibili/app/dynamic/v2.pb.dart'
     show OpusFlowItem;
 import 'package:PiliPlus/http/loading_state.dart';
@@ -65,6 +63,7 @@ class _MemberOpusState extends State<MemberOpus>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final bottom = MediaQuery.viewPaddingOf(context).bottom;
     return ScaffoldLayout(
       body: refreshIndicator(
         isClampingScrollPhysics: true,
@@ -73,10 +72,13 @@ class _MemberOpusState extends State<MemberOpus>
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
-              ViewSliverSafeArea.bottom(
-                minTop: widget.isSingle ? 12 : 0,
-                minLeft: Style.safeSpace,
-                minRight: Style.safeSpace,
+              SliverPadding(
+                padding: EdgeInsets.only(
+                  top: widget.isSingle ? 12 : 0,
+                  left: Style.safeSpace,
+                  right: Style.safeSpace,
+                  bottom: bottom + 100,
+                ),
                 sliver: Obx(() => _buildBody(_controller.loadingState.value)),
               ),
             ],
@@ -86,9 +88,11 @@ class _MemberOpusState extends State<MemberOpus>
       fab: _controller.filter?.isNotEmpty == true
           ? SlideTransition(
               position: fabAnimation,
-              child: ViewSafeArea.bottom(
-                minRight: kFloatingActionButtonMargin,
-                minBottom: kFloatingActionButtonMargin,
+              child: Padding(
+                padding: .only(
+                  right: kFloatingActionButtonMargin,
+                  bottom: kFloatingActionButtonMargin + bottom,
+                ),
                 child: FloatingActionButton.extended(
                   onPressed: () => showDialog(
                     context: context,

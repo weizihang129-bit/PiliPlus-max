@@ -4,26 +4,25 @@
 
 import 'dart:io' show File;
 import 'dart:math' as math;
-import 'dart:typed_data' show Uint8List;
 
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/gesture/image_horizontal_drag_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/viewer.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show DoubleTapGestureRecognizer;
-import 'package:flutter/scheduler.dart' show SchedulerBinding;
-import 'package:flutter/widgets.dart' hide Image;
-import 'package:piliplus_share/image_layout/image_layout.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/semantics.dart';
+import 'package:material_ui/material_ui.dart';
 
 class Image extends StatefulWidget {
   const Image({
     super.key,
     required this.image,
-    this.placeholderBuilder,
-    this.progressBuilder,
+    this.frameBuilder,
+    this.loadingBuilder,
     this.errorBuilder,
     this.semanticLabel,
-    this.excludeFromSemantics = true,
+    this.excludeFromSemantics = false,
     this.width,
     this.height,
     this.color,
@@ -37,8 +36,6 @@ class Image extends StatefulWidget {
     this.gaplessPlayback = false,
     this.isAntiAlias = false,
     this.filterQuality = FilterQuality.medium,
-
-    required this.placeholder,
     required this.minScale,
     required this.maxScale,
     required this.containerSize,
@@ -54,11 +51,11 @@ class Image extends StatefulWidget {
     String src, {
     super.key,
     double scale = 1.0,
-    this.placeholderBuilder,
-    this.progressBuilder,
+    this.frameBuilder,
+    this.loadingBuilder,
     this.errorBuilder,
     this.semanticLabel,
-    this.excludeFromSemantics = true,
+    this.excludeFromSemantics = false,
     this.width,
     this.height,
     this.color,
@@ -77,8 +74,6 @@ class Image extends StatefulWidget {
     int? cacheHeight,
     WebHtmlElementStrategy webHtmlElementStrategy =
         WebHtmlElementStrategy.never,
-
-    required this.placeholder,
     required this.minScale,
     required this.maxScale,
     required this.containerSize,
@@ -105,10 +100,10 @@ class Image extends StatefulWidget {
     File file, {
     super.key,
     double scale = 1.0,
-    this.placeholderBuilder,
+    this.frameBuilder,
     this.errorBuilder,
     this.semanticLabel,
-    this.excludeFromSemantics = true,
+    this.excludeFromSemantics = false,
     this.width,
     this.height,
     this.color,
@@ -124,8 +119,6 @@ class Image extends StatefulWidget {
     this.filterQuality = FilterQuality.medium,
     int? cacheWidth,
     int? cacheHeight,
-
-    required this.placeholder,
     required this.minScale,
     required this.maxScale,
     required this.containerSize,
@@ -135,12 +128,17 @@ class Image extends StatefulWidget {
     required this.doubleTapGestureRecognizer,
     required this.horizontalDragGestureRecognizer,
     required this.onChangePage,
-  }) : image = ResizeImage.resizeIfNeeded(
+  }) : assert(
+         !kIsWeb,
+         'Image.file is not supported on Flutter Web. '
+         'Consider using either Image.asset or Image.network instead.',
+       ),
+       image = ResizeImage.resizeIfNeeded(
          cacheWidth,
          cacheHeight,
          FileImage(file, scale: scale),
        ),
-       progressBuilder = null,
+       loadingBuilder = null,
        assert(cacheWidth == null || cacheWidth > 0),
        assert(cacheHeight == null || cacheHeight > 0);
 
@@ -148,10 +146,10 @@ class Image extends StatefulWidget {
     String name, {
     super.key,
     AssetBundle? bundle,
-    this.placeholderBuilder,
+    this.frameBuilder,
     this.errorBuilder,
     this.semanticLabel,
-    this.excludeFromSemantics = true,
+    this.excludeFromSemantics = false,
     double? scale,
     this.width,
     this.height,
@@ -169,8 +167,6 @@ class Image extends StatefulWidget {
     this.filterQuality = FilterQuality.medium,
     int? cacheWidth,
     int? cacheHeight,
-
-    required this.placeholder,
     required this.minScale,
     required this.maxScale,
     required this.containerSize,
@@ -192,7 +188,7 @@ class Image extends StatefulWidget {
                )
              : AssetImage(name, bundle: bundle, package: package),
        ),
-       progressBuilder = null,
+       loadingBuilder = null,
        assert(cacheWidth == null || cacheWidth > 0),
        assert(cacheHeight == null || cacheHeight > 0);
 
@@ -200,10 +196,10 @@ class Image extends StatefulWidget {
     Uint8List bytes, {
     super.key,
     double scale = 1.0,
-    this.placeholderBuilder,
+    this.frameBuilder,
     this.errorBuilder,
     this.semanticLabel,
-    this.excludeFromSemantics = true,
+    this.excludeFromSemantics = false,
     this.width,
     this.height,
     this.color,
@@ -219,8 +215,6 @@ class Image extends StatefulWidget {
     this.filterQuality = FilterQuality.medium,
     int? cacheWidth,
     int? cacheHeight,
-
-    required this.placeholder,
     required this.minScale,
     required this.maxScale,
     required this.containerSize,
@@ -235,31 +229,47 @@ class Image extends StatefulWidget {
          cacheHeight,
          MemoryImage(bytes, scale: scale),
        ),
-       progressBuilder = null,
+       loadingBuilder = null,
        assert(cacheWidth == null || cacheWidth > 0),
        assert(cacheHeight == null || cacheHeight > 0);
 
   final ImageProvider image;
-  final PImagePlaceholderBuilder? placeholderBuilder;
-  final PImageProgressBuilder? progressBuilder;
-  final ImageErrorWidgetBuilder? errorBuilder;
-  final double? width;
-  final double? height;
-  final Color? color;
-  final Animation<double>? opacity;
-  final FilterQuality filterQuality;
-  final BlendMode? colorBlendMode;
-  final BoxFit? fit;
-  final AlignmentGeometry alignment;
-  final ImageRepeat repeat;
-  final Rect? centerSlice;
-  final bool matchTextDirection;
-  final bool gaplessPlayback;
-  final String? semanticLabel;
-  final bool excludeFromSemantics;
-  final bool isAntiAlias;
 
-  final ImageProvider? placeholder;
+  final ImageFrameBuilder? frameBuilder;
+
+  final ImageLoadingBuilder? loadingBuilder;
+
+  final ImageErrorWidgetBuilder? errorBuilder;
+
+  final double? width;
+
+  final double? height;
+
+  final Color? color;
+
+  final Animation<double>? opacity;
+
+  final FilterQuality filterQuality;
+
+  final BlendMode? colorBlendMode;
+
+  final BoxFit? fit;
+
+  final AlignmentGeometry alignment;
+
+  final ImageRepeat repeat;
+
+  final Rect? centerSlice;
+
+  final bool matchTextDirection;
+
+  final bool gaplessPlayback;
+
+  final String? semanticLabel;
+
+  final bool excludeFromSemantics;
+
+  final bool isAntiAlias;
 
   final double minScale;
   final double maxScale;
@@ -275,6 +285,73 @@ class Image extends StatefulWidget {
 
   @override
   State<Image> createState() => _ImageState();
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties
+      ..add(DiagnosticsProperty<ImageProvider>('image', image))
+      ..add(DiagnosticsProperty<Function>('frameBuilder', frameBuilder))
+      ..add(
+        DiagnosticsProperty<Function>('loadingBuilder', loadingBuilder),
+      )
+      ..add(DoubleProperty('width', width, defaultValue: null))
+      ..add(DoubleProperty('height', height, defaultValue: null))
+      ..add(ColorProperty('color', color, defaultValue: null))
+      ..add(
+        DiagnosticsProperty<Animation<double>?>(
+          'opacity',
+          opacity,
+          defaultValue: null,
+        ),
+      )
+      ..add(
+        EnumProperty<BlendMode>(
+          'colorBlendMode',
+          colorBlendMode,
+          defaultValue: null,
+        ),
+      )
+      ..add(EnumProperty<BoxFit>('fit', fit, defaultValue: null))
+      ..add(
+        DiagnosticsProperty<AlignmentGeometry>(
+          'alignment',
+          alignment,
+          defaultValue: null,
+        ),
+      )
+      ..add(
+        EnumProperty<ImageRepeat>(
+          'repeat',
+          repeat,
+          defaultValue: ImageRepeat.noRepeat,
+        ),
+      )
+      ..add(
+        DiagnosticsProperty<Rect>(
+          'centerSlice',
+          centerSlice,
+          defaultValue: null,
+        ),
+      )
+      ..add(
+        FlagProperty(
+          'matchTextDirection',
+          value: matchTextDirection,
+          ifTrue: 'match text direction',
+        ),
+      )
+      ..add(
+        StringProperty('semanticLabel', semanticLabel, defaultValue: null),
+      )
+      ..add(
+        DiagnosticsProperty<bool>(
+          'this.excludeFromSemantics',
+          excludeFromSemantics,
+        ),
+      )
+      ..add(EnumProperty<FilterQuality>('filterQuality', filterQuality));
+  }
 }
 
 class _ImageState extends State<Image> with WidgetsBindingObserver {
@@ -291,41 +368,6 @@ class _ImageState extends State<Image> with WidgetsBindingObserver {
 
   bool _isPaused = false;
 
-  ImageStream? _placeholderStream;
-  ImageStreamListener? _placeholderStreamListener;
-
-  void _resolvePlaceholderIfNeeded() {
-    if (_imageInfo != null || widget.placeholder == null) return;
-
-    _placeholderStream = widget.placeholder!.resolve(
-      createLocalImageConfiguration(
-        context,
-        size: widget.width != null && widget.height != null
-            ? Size(widget.width!, widget.height!)
-            : null,
-      ),
-    );
-    _placeholderStreamListener = ImageStreamListener(
-      (image, synchronousCall) {
-        if (_imageInfo != null) {
-          _stopListeningToPlaceholder();
-          return;
-        }
-        _replaceImage(info: image);
-      },
-    );
-    _placeholderStream!.addListener(_placeholderStreamListener!);
-  }
-
-  void _stopListeningToPlaceholder() {
-    if (_placeholderStream == null) return;
-    if (_placeholderStreamListener != null) {
-      _placeholderStream!.removeListener(_placeholderStreamListener!);
-      _placeholderStreamListener = null;
-    }
-    _placeholderStream = null;
-  }
-
   @override
   void initState() {
     super.initState();
@@ -335,21 +377,17 @@ class _ImageState extends State<Image> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    _stopListeningToPlaceholder();
-    // assert(_imageStream != null);
+    assert(_imageStream != null);
     WidgetsBinding.instance.removeObserver(this);
     _stopListeningToStream();
     _completerHandle?.dispose();
     _scrollAwareContext.dispose();
     _replaceImage(info: null);
-    _imageStream = null;
     super.dispose();
   }
 
   @override
   void didChangeDependencies() {
-    _resolvePlaceholderIfNeeded();
-
     _resolveImage();
 
     _isPaused = !TickerMode.valuesOf(context).enabled;
@@ -367,8 +405,7 @@ class _ImageState extends State<Image> with WidgetsBindingObserver {
   void didUpdateWidget(Image oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_isListeningToStream &&
-        (widget.progressBuilder == null) !=
-            (oldWidget.progressBuilder == null)) {
+        (widget.loadingBuilder == null) != (oldWidget.loadingBuilder == null)) {
       final ImageStreamListener oldListener = _getListener();
       _imageStream!.addListener(_getListener(recreateListener: true));
       _imageStream!.removeListener(oldListener);
@@ -408,7 +445,7 @@ class _ImageState extends State<Image> with WidgetsBindingObserver {
       _lastStack = null;
       _imageStreamListener = ImageStreamListener(
         _handleImageFrame,
-        onChunk: widget.progressBuilder == null ? null : _handleImageChunk,
+        onChunk: widget.loadingBuilder == null ? null : _handleImageChunk,
         onError: widget.errorBuilder != null || kDebugMode
             ? (Object error, StackTrace? stackTrace) {
                 setState(() {
@@ -443,7 +480,7 @@ class _ImageState extends State<Image> with WidgetsBindingObserver {
   }
 
   void _handleImageChunk(ImageChunkEvent event) {
-    assert(widget.progressBuilder != null);
+    assert(widget.loadingBuilder != null);
     setState(() {
       _loadingProgress = event;
       _lastException = null;
@@ -452,7 +489,6 @@ class _ImageState extends State<Image> with WidgetsBindingObserver {
   }
 
   void _replaceImage({required ImageInfo? info}) {
-    _stopListeningToPlaceholder();
     final ImageInfo? oldImageInfo = _imageInfo;
     if (oldImageInfo != null) {
       SchedulerBinding.instance.addPostFrameCallback(
@@ -514,14 +550,37 @@ class _ImageState extends State<Image> with WidgetsBindingObserver {
 
     if (_imageStream!.completer != null && widget.errorBuilder != null) {
       _imageStream!.completer!.addEphemeralErrorListener(
-        (Object exception, StackTrace? stackTrace) {},
+        (
+          Object exception,
+          StackTrace? stackTrace,
+        ) {},
       );
     }
     _imageStream!.removeListener(_getListener());
     _isListeningToStream = false;
   }
 
-  bool _isLoaded = false;
+  // Widget _debugBuildErrorWidget(BuildContext context, Object error) {
+  //   return Stack(
+  //     alignment: Alignment.center,
+  //     children: <Widget>[
+  //       const Positioned.fill(child: Placeholder(color: Color(0xCF8D021F))),
+  //       Padding(
+  //         padding: const EdgeInsets.all(4.0),
+  //         child: FittedBox(
+  //           child: Text(
+  //             '$error',
+  //             textAlign: TextAlign.center,
+  //             textDirection: TextDirection.ltr,
+  //             style: const TextStyle(
+  //               shadows: <Shadow>[Shadow(blurRadius: 1.0)],
+  //             ),
+  //           ),
+  //         ),
+  //       ),
+  //     ],
+  //   );
+  // }
 
   @override
   Widget build(BuildContext context) {
@@ -529,6 +588,9 @@ class _ImageState extends State<Image> with WidgetsBindingObserver {
       if (widget.errorBuilder != null) {
         return widget.errorBuilder!(context, _lastException!, _lastStack);
       }
+      // if (kDebugMode) {
+      //   return _debugBuildErrorWidget(context, _lastException!);
+      // }
     }
 
     final Size childSize;
@@ -551,7 +613,7 @@ class _ImageState extends State<Image> with WidgetsBindingObserver {
       childSize = .zero;
       isLongPic = false;
     }
-    Widget image = Viewer(
+    Widget result = Viewer(
       minScale: minScale ?? widget.minScale,
       maxScale: maxScale ?? widget.maxScale,
       isLongPic: isLongPic,
@@ -566,39 +628,49 @@ class _ImageState extends State<Image> with WidgetsBindingObserver {
       child: RawImage(image: _imageInfo?.image),
     );
 
-    // if (!widget.excludeFromSemantics) {
-    //   result = Semantics(
-    //     container: widget.semanticLabel != null,
-    //     image: true,
-    //     label: widget.semanticLabel ?? '',
-    //     child: result,
-    //   );
-    // }
+    if (!widget.excludeFromSemantics) {
+      result = Semantics(
+        container: widget.semanticLabel != null,
+        image: true,
+        label: widget.semanticLabel ?? '',
+        child: result,
+      );
+    }
 
-    Widget? placeholder;
-    if (widget.gaplessPlayback) {
-      if (!_isLoaded) {
-        placeholder = widget.placeholderBuilder?.call(
-          context,
-          _frameNumber,
-          _wasSynchronouslyLoaded,
-        );
-        _isLoaded = _frameNumber != null;
-      }
-    } else {
-      placeholder = widget.placeholderBuilder?.call(
+    if (widget.frameBuilder != null) {
+      result = widget.frameBuilder!(
         context,
+        result,
         _frameNumber,
         _wasSynchronouslyLoaded,
       );
     }
 
-    final progress = widget.progressBuilder?.call(context, _loadingProgress);
+    if (widget.loadingBuilder != null) {
+      result = widget.loadingBuilder!(context, result, _loadingProgress);
+    }
 
-    return ImageLayout(
-      image: image,
-      placeholder: placeholder,
-      progress: progress,
-    );
+    return result;
+  }
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder description) {
+    super.debugFillProperties(description);
+    description
+      ..add(DiagnosticsProperty<ImageStream>('stream', _imageStream))
+      ..add(DiagnosticsProperty<ImageInfo>('pixels', _imageInfo))
+      ..add(
+        DiagnosticsProperty<ImageChunkEvent>(
+          'loadingProgress',
+          _loadingProgress,
+        ),
+      )
+      ..add(DiagnosticsProperty<int>('frameNumber', _frameNumber))
+      ..add(
+        DiagnosticsProperty<bool>(
+          'wasSynchronouslyLoaded',
+          _wasSynchronouslyLoaded,
+        ),
+      );
   }
 }

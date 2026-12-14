@@ -8,9 +8,8 @@
 library;
 
 import 'package:PiliPlus/common/widgets/flutter/text_field/editable_text.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
-import 'package:flutter/services.dart'
-    show SystemContextMenuController, IOSSystemContextMenuItemData;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart'
     hide EditableText, EditableTextState, SystemContextMenu;
 
@@ -165,32 +164,28 @@ class SystemContextMenu extends StatefulWidget {
     // Use the generic Flutter-rendered context menu model as the single source of truth.
     for (final ContextMenuButtonItem button
         in editableTextState.contextMenuButtonItems) {
-      switch (button.kind) {
-        case ContextMenuButtonKind.copy:
+      switch (button.type) {
+        case ContextMenuButtonType.copy:
           items.add(const IOSSystemContextMenuItemCopy());
-        case ContextMenuButtonKind.cut:
+        case ContextMenuButtonType.cut:
           items.add(const IOSSystemContextMenuItemCut());
-        case ContextMenuButtonKind.paste:
+        case ContextMenuButtonType.paste:
           items.add(const IOSSystemContextMenuItemPaste());
-        case ContextMenuButtonKind.selectAll:
+        case ContextMenuButtonType.selectAll:
           items.add(const IOSSystemContextMenuItemSelectAll());
-        case ContextMenuButtonKind.lookUp:
+        case ContextMenuButtonType.lookUp:
           items.add(const IOSSystemContextMenuItemLookUp());
-        case ContextMenuButtonKind.searchWeb:
+        case ContextMenuButtonType.searchWeb:
           items.add(const IOSSystemContextMenuItemSearchWeb());
-        case ContextMenuButtonKind.share:
+        case ContextMenuButtonType.share:
           items.add(const IOSSystemContextMenuItemShare());
-        case ContextMenuButtonKind.liveTextInput:
+        case ContextMenuButtonType.liveTextInput:
           items.add(const IOSSystemContextMenuItemLiveText());
-        case ContextMenuButtonKind.delete:
+        case ContextMenuButtonType.delete:
         // No native iOS system menu button for Delete — intentionally ignored.
-        case ContextMenuButtonKind.translate:
-        // Not mapped to a system menu item yet.
-        case ContextMenuButtonKind.custom:
+        case ContextMenuButtonType.custom:
         // Custom items are provided explicitly via SystemContextMenu.items,
         // not via defaults. Intentionally ignore in default mapping.
-        case _:
-        // Kinds added in the future are ignored until they're mapped here.
       }
     }
 

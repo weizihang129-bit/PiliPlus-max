@@ -40,6 +40,7 @@ abstract final class SettingBoxKey {
       CDNService = 'CDNService',
       disableAudioCDN = 'disableAudioCDN',
       autoPiP = 'autoPiP',
+      exitToMiniWindow = 'exitToMiniWindow',
       enableAutoLongPressSpeed = 'enableAutoLongPressSpeed',
       useRelativeSlide = 'useRelativeSlide',
       sliderDuration = 'sliderOffset',
@@ -93,6 +94,8 @@ abstract final class SettingBoxKey {
       horizontalPreview = 'horizontalPreview',
       banWordForReply = 'banWordForReply',
       banWordForZone = 'banWordForZone',
+      filterRcmdByVideoTag = 'filterRcmdByVideoTag',
+      replyCountExact = 'replyCountExact',
       savedRcmdTip = 'savedRcmdTip',
       openInBrowser = 'openInBrowser',
       refreshDisplacement = 'refreshDisplacement',
@@ -138,7 +141,7 @@ abstract final class SettingBoxKey {
       banWordForDyn = 'banWordForDyn',
       enableLog = 'enableLog',
       memberTab = 'memberTab',
-      dynamicDetailRatioV2 = 'dynamicDetailRatioV2',
+      dynamicDetailRatio = 'dynamicDetailRatio',
       directExitOnBack = 'directExitOnBack',
       quickFavId = 'quickFavId',
       showFsScreenshotBtn = 'showFsScreenshotBtn',
@@ -165,6 +168,7 @@ abstract final class SettingBoxKey {
       buvid = 'buvid',
       blockAtOnlyReply = 'blockAtOnlyReply',
       blockReplyAtCount = 'blockReplyAtCount',
+      replyShieldLevel = 'replyShieldLevel',
       filterIntro = 'filterIntro',
       showRefreshFAB = 'showRefreshFAB',
       autoWearMedal = 'autoWearMedal';
@@ -225,8 +229,18 @@ abstract final class SettingBoxKey {
       danmakuFixedV = 'danmakuFixedV',
       danmakuStatic2Scroll = 'danmakuStatic2Scroll',
       danmakuLineHeight = 'danmakuLineHeight',
+      danmakuUseReplyWords = 'danmakuUseReplyWords',
       danmakuStrokeWidth = 'strokeWidth',
       danmakuFontWeight = 'fontWeight';
+
+  /// 动态徽标只统计视频更新（图文/转发/专栏不计入）
+  static const String dynamicVideoOnly = 'dynamicVideoOnly';
+
+  /// 上次在动态页看到的最新一条视频动态 ID（十进制串），用于本地算未读数
+  static const String lastSeenVideoDynId = 'lastSeenVideoDynId';
+
+  /// UP 栏红点的已读基准（按账号隔离：mid → 已读到的视频动态 ID）
+  static String upSeenDynIds(int mid) => 'upSeenDynIds_$mid';
 
   static const String systemProxyHost = 'systemProxyHost',
       systemProxyPort = 'systemProxyPort';
@@ -242,6 +256,14 @@ abstract final class SettingBoxKey {
       dynamicsWaterfallFlow = 'dynamicsWaterfallFlow',
       upPanelPosition = 'upPanelPosition',
       dynamicsShowAllFollowedUp = 'dynamicsShowAllFollowedUp',
+      dynamicsDotScopePoolOnly = 'dynamicsDotScopePoolOnly',
+      dynamicsUpPoolMids = 'dynamicsUpPoolMids',
+      aiSummaryEnabled = 'aiSummaryEnabled',
+      aiSummaryBaseUrl = 'aiSummaryBaseUrl',
+      aiSummaryApiKey = 'aiSummaryApiKey',
+      aiSummaryModel = 'aiSummaryModel',
+      aiSummaryAsrModel = 'aiSummaryAsrModel',
+      aiSummaryWifiOnly = 'aiSummaryWifiOnly',
       useSideBar = 'useSideBar',
       hideSideBarLabel = 'hideSideBarLabel',
       enableMYBar = 'enableMYBar',

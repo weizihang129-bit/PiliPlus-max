@@ -1,5 +1,3 @@
-import 'dart:io' show Platform;
-
 import 'package:PiliPlus/build_config.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/http/api.dart';
@@ -9,7 +7,6 @@ import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
-import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -17,6 +14,9 @@ import 'package:material_ui/material_ui.dart';
 
 abstract final class Update {
   // 检查更新
+  //
+  // 数据源是上游仓库（bggRGjQaUbCoE/PiliPlus）的 releases，拿到的是**原版**更新。
+  // 本机是改版，所以只提示、不提供直接下载入口，避免误装原版把改版顶掉。
   static Future<void> checkUpdate([bool isAuto = true]) async {
     if (kDebugMode) return;
     SmartDialog.dismiss();
@@ -46,14 +46,10 @@ abstract final class Update {
           animationType: SmartAnimationType.centerFade_otherSlide,
           builder: (context) {
             final colorScheme = ColorScheme.of(context);
-            Widget downloadBtn(String text, {String? ext}) => TextButton(
-              onPressed: () => onDownload(data, ext: ext),
-              child: Text(text),
-            );
             return AlertDialog(
-              title: const Text('🎉 发现新版本 '),
+              title: const Text('上游原版有新版本'),
               content: SizedBox(
-                height: 280,
+                height: 330,
                 child: SingleChildScrollView(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -62,14 +58,47 @@ abstract final class Update {
                         '${data['tag_name']}',
                         style: const TextStyle(fontSize: 20),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
+                      // 关键提示：说明这是上游原版，不是本机改版
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: colorScheme.errorContainer,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '⚠️ 这是上游原版 PiliPlus，不是 ${Constants.appName}',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: colorScheme.onErrorContainer,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '当前 ${BuildConfig.versionName} 是本地改版，'
+                              '含评论/弹幕屏蔽、UP 置顶归位、分区标签过滤等改动。'
+                              '原版没有这些功能，安卓端签名也不同，装不上。',
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.4,
+                                color: colorScheme.onErrorContainer,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
                       Text('${data['body']}'),
                       TextButton(
                         onPressed: () => PageUtils.launchURL(
-                          '${Constants.sourceCodeUrl}/commits/main',
+                          '${Constants.sourceCodeUrl}/releases/latest',
                         ),
                         child: Text(
-                          "点此查看完整更新(即commit)内容",
+                          '在浏览器查看原版发布页',
                           style: TextStyle(color: colorScheme.primary),
                         ),
                       ),
@@ -92,19 +121,10 @@ abstract final class Update {
                 TextButton(
                   onPressed: SmartDialog.dismiss,
                   child: Text(
-                    '取消',
+                    '知道了',
                     style: TextStyle(color: colorScheme.outline),
                   ),
                 ),
-                if (Platform.isWindows) ...[
-                  downloadBtn('zip', ext: 'zip'),
-                  downloadBtn('exe', ext: 'exe'),
-                ] else if (Platform.isLinux) ...[
-                  downloadBtn('rpm', ext: 'rpm'),
-                  downloadBtn('deb', ext: 'deb'),
-                  downloadBtn('targz', ext: 'tar.gz'),
-                ] else
-                  downloadBtn('Github'),
               ],
             );
           },
@@ -112,38 +132,6 @@ abstract final class Update {
       }
     } catch (e) {
       if (kDebugMode) debugPrint('failed to check update: $e');
-    }
-  }
-
-  // 下载适用于当前系统的安装包
-  static Future<void> onDownload(Map data, {String? ext}) async {
-    SmartDialog.dismiss();
-    try {
-      void download(String plat) {
-        if (data['assets'].isNotEmpty) {
-          for (Map<String, dynamic> i in data['assets']) {
-            final String name = i['name'];
-            if (name.contains(plat) &&
-                (ext == null || ext.isEmpty ? true : name.endsWith(ext))) {
-              PageUtils.launchURL(i['browser_download_url']);
-              return;
-            }
-          }
-          throw UnsupportedError('platform not found: $plat');
-        }
-      }
-
-      if (Platform.isAndroid) {
-        // 获取设备信息
-        AndroidDeviceInfo androidInfo = await DeviceInfoPlugin().androidInfo;
-        // [arm64-v8a]
-        download(androidInfo.supportedAbis.first);
-      } else {
-        download(Platform.operatingSystem);
-      }
-    } catch (e) {
-      if (kDebugMode) debugPrint('download error: $e');
-      PageUtils.launchURL('${Constants.sourceCodeUrl}/releases/latest');
     }
   }
 }

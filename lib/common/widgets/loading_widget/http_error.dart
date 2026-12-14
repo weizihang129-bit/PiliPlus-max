@@ -1,7 +1,5 @@
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
-import 'package:PiliPlus/common/widgets/view_safe_area.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 class HttpError extends StatelessWidget {
@@ -29,7 +27,11 @@ class HttpError extends StatelessWidget {
       crossAxisAlignment: .center,
       children: [
         const SizedBox(height: 40),
-        SvgPicture.asset(Assets.error, height: 200),
+        Image.asset(
+          Assets.illustration,
+          height: 200,
+          fit: BoxFit.contain,
+        ),
         const SizedBox(height: 30),
         Padding(
           padding: const .symmetric(horizontal: 16, vertical: 5),
@@ -51,7 +53,8 @@ class HttpError extends StatelessWidget {
               style: TextStyle(color: theme.colorScheme.primary),
             ),
           ),
-        if (safeArea) const ViewSafeArea.bottom(minBottom: 40),
+        if (safeArea)
+          SizedBox(height: 40 + MediaQuery.viewPaddingOf(context).bottom),
       ],
     );
 

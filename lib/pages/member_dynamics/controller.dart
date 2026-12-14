@@ -4,6 +4,7 @@ import 'package:PiliPlus/http/member.dart';
 import 'package:PiliPlus/http/msg.dart';
 import 'package:PiliPlus/models/dynamics/result.dart';
 import 'package:PiliPlus/pages/common/common_list_controller.dart';
+import 'package:PiliPlus/utils/dynamics_top_pin.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 
 class MemberDynamicsController
@@ -30,6 +31,19 @@ class MemberDynamicsController
       return Future.syncValue(null);
     }
     return super.queryData(isRefresh);
+  }
+
+  @override
+  bool customHandleResponse(
+    bool isRefresh,
+    Success<DynamicsDataModel> response,
+  ) {
+    // UP 主页动态流：服务端把置顶那条放首位。仅第一页刷新时归位，
+    // 翻页数据原样追加。具体规则见 utils/dynamics_top_pin.dart
+    if (isRefresh) {
+      normalizeDynamicsTopPin(response.response.items);
+    }
+    return false;
   }
 
   @override
@@ -65,24 +79,10 @@ class MemberDynamicsController
         ? DynamicsHttp.rmTop(dynamicId: dynamicId)
         : DynamicsHttp.setTop(dynamicId: dynamicId));
     if (res.isSuccess) {
-      List<DynamicItemModel> list = loadingState.value.data!;
-      list[0].modules
-        ..moduleTag = null
-        ..moduleAuthor?.isTop = false;
-      if (isTop) {
-        loadingState.refresh();
-        SmartDialog.showToast('取消置顶成功');
-      } else {
-        final item = list.firstWhere((item) => item.idStr == dynamicId);
-        item.modules
-          ..moduleTag = ModuleTag(text: '置顶')
-          ..moduleAuthor?.isTop = true;
-        list
-          ..remove(item)
-          ..insert(0, item);
-        loadingState.refresh();
-        SmartDialog.showToast('置顶成功');
-      }
+      // 本列表恒按发布时间排序，不再手工把置顶项搬到第 0 位，
+      // 直接重新拉第一页，交给 _normalizeTopPin 处理
+      SmartDialog.showToast(isTop ? '取消置顶成功' : '置顶成功');
+      onRefresh();
     } else {
       res.toast();
     }

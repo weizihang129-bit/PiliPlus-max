@@ -1,22 +1,3 @@
-// ignore_for_file: library_private_types_in_public_api
-
-/*
- * This file is part of PiliPlus
- *
- * PiliPlus is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * PiliPlus is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with PiliPlus.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 import 'dart:math' as math;
 
 import 'package:PiliPlus/common/widgets/slotted_layout_helper.dart';
@@ -29,7 +10,6 @@ class SimpleScaffold extends StatelessWidget {
     this.backgroundColor,
     this.fab,
     this.appBar,
-    this.extendBodyBehindAppBar = false,
     required this.body,
   });
 
@@ -37,7 +17,6 @@ class SimpleScaffold extends StatelessWidget {
   final Widget? fab;
   final Widget? appBar;
   final Widget body;
-  final bool extendBodyBehindAppBar;
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +26,6 @@ class SimpleScaffold extends StatelessWidget {
         fab: fab,
         appBar: appBar,
         body: body,
-        extendBodyBehindAppBar: extendBodyBehindAppBar,
       ),
     );
   }
@@ -61,14 +39,12 @@ class ScaffoldLayout
     super.key,
     this.fab,
     this.appBar,
-    this.extendBodyBehindAppBar = false,
     required this.body,
   });
 
   final Widget? fab;
   final Widget? appBar;
   final Widget body;
-  final bool extendBodyBehindAppBar;
 
   @override
   Iterable<ScaffoldType> get slots => ScaffoldType.values;
@@ -81,18 +57,10 @@ class ScaffoldLayout
   };
 
   @override
-  _RenderScaffoldLayout createRenderObject(BuildContext context) {
-    return _RenderScaffoldLayout(
-      extendBodyBehindAppBar: extendBodyBehindAppBar,
-    );
-  }
-
-  @override
-  void updateRenderObject(
+  SlottedContainerRenderObjectMixin<ScaffoldType, RenderBox> createRenderObject(
     BuildContext context,
-    _RenderScaffoldLayout renderObject,
   ) {
-    renderObject.extendBodyBehindAppBar = extendBodyBehindAppBar;
+    return _RenderScaffoldLayout();
   }
 }
 
@@ -103,17 +71,6 @@ class _RenderScaffoldLayout extends RenderBox
   RenderBox? get fab => childForSlot(.fab);
   RenderBox? get appBar => childForSlot(.appBar);
   RenderBox get body => childForSlot(.body)!;
-
-  _RenderScaffoldLayout({
-    required this._extendBodyBehindAppBar,
-  });
-
-  bool _extendBodyBehindAppBar;
-  set extendBodyBehindAppBar(bool value) {
-    if (_extendBodyBehindAppBar == value) return;
-    _extendBodyBehindAppBar = value;
-    markNeedsLayout();
-  }
 
   @override
   Iterable<ScaffoldType> get slots => ScaffoldType.values;
@@ -134,16 +91,11 @@ class _RenderScaffoldLayout extends RenderBox
       ).height;
       setOffset(appBar, .zero);
 
-      if (_extendBodyBehindAppBar) {
-        bodyOffset = .zero;
-        bodyConstraints = constraints;
-      } else {
-        bodyOffset = Offset(0, appBarHeight);
-        bodyConstraints = BoxConstraints.tightFor(
-          width: constraints.maxWidth,
-          height: math.max(constraints.maxHeight - appBarHeight, 0.0),
-        );
-      }
+      bodyOffset = Offset(0, appBarHeight);
+      bodyConstraints = BoxConstraints.tightFor(
+        width: constraints.maxWidth,
+        height: math.max(constraints.maxHeight - appBarHeight, 0.0),
+      );
     } else {
       bodyOffset = .zero;
       bodyConstraints = constraints;
@@ -173,8 +125,8 @@ class _RenderScaffoldLayout extends RenderBox
       }
     }
 
-    doPaint(body);
     doPaint(appBar);
+    doPaint(body);
     doPaint(fab);
   }
 }

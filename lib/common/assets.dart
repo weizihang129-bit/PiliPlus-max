@@ -13,7 +13,9 @@ abstract final class Assets {
   static const topicHeader = 'assets/images/topic-header-bg.png';
   static const trendingBanner = 'assets/images/trending_banner.png';
   static const ai = 'assets/images/ai.png';
-  static const error = 'assets/images/error.svg';
+
+  /// 空状态 / 错误页插图（书页上的两人，WebP 压缩版）
+  static const illustration = 'assets/images/empty_illustration.webp';
 
   static const livingChart = 'assets/images/live.gif';
   static const livingStatic = 'assets/images/live.png';

@@ -10,6 +10,7 @@ import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/member.dart';
 import 'package:PiliPlus/http/search.dart';
+import 'package:PiliPlus/services/ai_summary_service.dart';
 import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/common/video/source_type.dart';
@@ -66,6 +67,9 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
 
   AiConclusionResult? aiConclusionResult;
 
+  /// 本地兜底正在后台转写音频（此时不要弹「不支持」提示）。
+  bool aiLocalPending = false;
+
   late final Map<int?, bool> seasonFavState = {};
 
   int? _seasonCid;
@@ -77,14 +81,6 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
   late int _partIndex = 0;
   int get partIndex => _partIndex;
   final indexNotifier = ValueNotifier(null);
-
-  @override
-  bool get hasEpisodes {
-    if (videoDetailCtr.isPlayAll) {
-      return videoDetailCtr.mediaList.length > 1;
-    }
-    return videoDetail.rawValue.hasSeasonOrParts;
-  }
 
   @override
   void onInit() {
@@ -787,38 +783,115 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
   }
 
   // ai总结
+  //
+  // 2.2.1.48：官方接口拿不到时，若用户在「AI 总结」设置里开了本地兜底，
+  // 依次尝试 [缓存] → [字幕] → [音频转写]（见 AiSummaryService）。
   static Future<AiConclusionResult?> getAiConclusion(
     String bvid,
     int cid,
-    int? mid,
-  ) async {
+    int? mid, {
+    String? title,
+    String? desc,
+    int? duration,
+  }) async {
+    // 本地缓存：离线也能看，且不必再打官方接口
+    final cached = AiSummaryService.readCache(bvid, cid);
+    if (cached != null) return cached;
+
     if (!Accounts.heartbeat.isLogin) {
       SmartDialog.showToast("账号未登录");
       return null;
     }
+
     SmartDialog.showLoading(msg: '正在获取AI总结');
-    final res = await VideoHttp.aiConclusion(
-      bvid: bvid,
-      cid: cid,
-      upMid: mid,
-    );
-    SmartDialog.dismiss();
-    if (res case Success(:final response)) {
-      return response.modelResult;
-    } else if (res is Error && res.code == 1) {
-      SmartDialog.showToast("AI处理中，请稍后再试");
-    } else {
-      SmartDialog.showToast("当前视频暂不支持AI视频总结");
+    Map<String, dynamic>? data;
+    try {
+      data = await VideoHttp.aiConclusionRaw(bvid: bvid, cid: cid, upMid: mid);
+      // -1 的语义包含「请求异常」，实测同一条视频会出现 -1 → 0，重试一次
+      if (data != null && data['code'] == -1) {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        data =
+            await VideoHttp.aiConclusionRaw(bvid: bvid, cid: cid, upMid: mid) ??
+            data;
+      }
+    } finally {
+      SmartDialog.dismiss();
     }
-    return null;
+
+    if (data == null) {
+      SmartDialog.showToast('获取失败，请检查网络后重试');
+      return null;
+    }
+
+    final dataCode = data['code'];
+    final modelResult = data['model_result'] is Map
+        ? Map<String, dynamic>.from(data['model_result'] as Map)
+        : null;
+
+    if (dataCode == 0) {
+      return AiConclusionResult.fromJson(modelResult ?? const {});
+    }
+
+    // 官方没给总结
+    if (!Pref.aiSummaryEnabled) {
+      SmartDialog.showToast(
+        dataCode == 1 ? '该视频没有识别到语音，官方暂无总结' : '当前视频暂不支持AI视频总结',
+      );
+      return null;
+    }
+    if (AiSummaryService.apiKeyIsEmpty) {
+      SmartDialog.showToast('官方暂无总结；本地兜底还没填 API Key');
+      return null;
+    }
+
+    SmartDialog.showLoading(msg: '正在用本地模型生成总结');
+    try {
+      final res = await AiSummaryService.generateWithSubtitle(
+        bvid: bvid,
+        cid: cid,
+        title: title,
+        desc: desc,
+        officialSubtitle: AiSummaryService.subtitleFromOfficial(modelResult),
+      );
+      SmartDialog.dismiss();
+      return res;
+    } on AiSummaryException catch (e) {
+      SmartDialog.dismiss();
+      if (!e.noSubtitle) {
+        SmartDialog.showToast(e.message);
+        return null;
+      }
+      // 一条字幕轨都没有 → 交后台转写
+      if ((duration ?? 0) > AiSummaryService.maxAudioDuration) {
+        SmartDialog.showToast('该视频无字幕且超过 1 小时，暂无法转写');
+        return null;
+      }
+      AiSummaryService.transcribeInBackground(
+        bvid: bvid,
+        cid: cid,
+        title: title,
+        desc: desc,
+        duration: duration,
+      );
+      SmartDialog.showToast('该视频无字幕，正在转写音频（约 1–3 分钟），完成后点 AI 图标查看');
+      return null;
+    }
   }
 
   Future<void> aiConclusion() async {
+    aiLocalPending = false;
+    final bvid = videoDetail.value.bvid;
+    final cid = this.cid.value;
+    if (bvid == null) return;
     aiConclusionResult = await getAiConclusion(
       bvid,
-      cid.value,
+      cid,
       videoDetail.value.owner?.mid,
+      title: videoDetail.value.title,
+      desc: videoDetail.value.desc,
+      duration: videoDetail.value.duration,
     );
+    aiLocalPending = AiSummaryService.isGeneratingFor(bvid, cid);
   }
 
   @override

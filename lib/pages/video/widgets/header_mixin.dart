@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
+import 'package:PiliPlus/pages/danmaku_block/args.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/menu_row.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
@@ -20,9 +21,9 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
     return null;
   }
 
-  Future<void>? showBottomSheet_(
+  Future<void>? showBottomSheet(
     StatefulWidgetBuilder builder, {
-    double padding = 0.0,
+    ValueGetter<EdgeInsets>? padding,
   }) {
     final theme = this.theme;
     return PageUtils.showVideoBottomSheet(
@@ -64,7 +65,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
 
     final isFullScreen = this.isFullScreen;
 
-    showBottomSheet_(
+    showBottomSheet(
       (context, setState) {
         final theme = Theme.of(context);
 
@@ -195,7 +196,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                               ..back()
                               ..toNamed(
                                 '/danmakuBlock',
-                                arguments: plPlayerController,
+                                arguments: DanmakuBlockArgs(plPlayerController),
                               ),
                             child: Text(
                               "屏蔽管理(${plPlayerController.filters.count})",

@@ -62,6 +62,7 @@ class _LaterPageState extends State<LaterPage>
 
   @override
   Widget build(BuildContext context) {
+    final padding = MediaQuery.viewPaddingOf(context);
     return Obx(
       () {
         final enableMultiSelect = _baseCtr.enableMultiSelect.value;
@@ -74,16 +75,42 @@ class _LaterPageState extends State<LaterPage>
           },
           child: SimpleScaffold(
             appBar: _buildAppbar(enableMultiSelect),
-            fab: ViewSafeArea.fab(
-              minRight: kFloatingActionButtonMargin,
-              minBottom: kFloatingActionButtonMargin,
+            fab: Padding(
+              padding: .only(
+                right: kFloatingActionButtonMargin + padding.right,
+                bottom: kFloatingActionButtonMargin + padding.bottom,
+              ),
               child: Obx(
                 () => currCtr().loadingState.value.isSuccess
-                    ? _baseCtr.playAllBtn(currCtr().toViewPlayAll)
+                    ? AnimatedSlide(
+                        offset: _baseCtr.isPlayAll.value
+                            ? Offset.zero
+                            : const Offset(0.75, 0),
+                        duration: const Duration(milliseconds: 120),
+                        child: GestureDetector(
+                          onHorizontalDragDown: (details) =>
+                              _baseCtr.dx = details.localPosition.dx,
+                          onHorizontalDragStart: (details) =>
+                              _baseCtr.setIsPlayAll(
+                                details.localPosition.dx < _baseCtr.dx,
+                              ),
+                          child: FloatingActionButton.extended(
+                            onPressed: () {
+                              if (_baseCtr.isPlayAll.value) {
+                                currCtr().toViewPlayAll();
+                              } else {
+                                _baseCtr.setIsPlayAll(true);
+                              }
+                            },
+                            label: const Text('播放全部'),
+                            icon: const Icon(Icons.playlist_play),
+                          ),
+                        ),
+                      )
                     : const SizedBox.shrink(),
               ),
             ),
-            body: ViewSafeArea.horizontal(
+            body: ViewSafeArea(
               child: Column(
                 children: [
                   TabBar(

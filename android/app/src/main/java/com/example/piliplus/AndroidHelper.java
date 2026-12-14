@@ -351,6 +351,77 @@ public final class AndroidHelper {
                 || (Build.DEVICE != null && Build.DEVICE.matches(".+_cheets|cheets_.+"));
     }
 
+    /** 点悬浮窗回 App 时，MainActivity 在这里留下待跳转的播放信息 */
+    public static volatile String pendingBvid;
+    public static volatile long pendingCid;
+    public static volatile long pendingPos;
+
+    public static boolean miniWindowGranted() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            return true;
+        }
+        try {
+            return Settings.canDrawOverlays(getContext());
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    public static void miniWindowRequestPermission() {
+        Intent intent = new Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:" + getContext().getPackageName()));
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            getContext().startActivity(intent);
+        } catch (Exception ignored) {
+        }
+    }
+
+    public static void miniWindowOpen(
+            @NonNull java.util.List<String> videoUrls,
+            @NonNull java.util.List<String> audioUrls,
+            String title,
+            String bvid,
+            long cid,
+            long posMs,
+            int vw,
+            int vh) {
+        MiniWindowService.start(
+                getContext(), videoUrls, audioUrls, title, bvid, cid, posMs, vw, vh);
+    }
+
+    public static void miniWindowClose() {
+        MiniWindowService.stop(getContext());
+    }
+
+    public static void miniWindowTogglePlay() {
+        MiniWindowManager.get().togglePlay();
+    }
+
+    public static boolean miniWindowShowing() {
+        return MiniWindowManager.get().isShowing();
+    }
+
+    public static boolean miniWindowPlaying() {
+        return MiniWindowManager.get().isPlaying();
+    }
+
+    /**
+     * 取出并清空待跳转信息，返回 {bvid, cid, positionMs}，没有则 null
+     */
+    public static String[] consumePendingPlay() {
+        String bvid = pendingBvid;
+        if (bvid == null) {
+            return null;
+        }
+        String[] result = new String[]{bvid, String.valueOf(pendingCid), String.valueOf(pendingPos)};
+        pendingBvid = null;
+        pendingCid = 0L;
+        pendingPos = 0L;
+        return result;
+    }
+
     public static final class ToDart {
         public static volatile Runnable onUserLeaveHint;
         public static Runnable onConfigurationChanged;

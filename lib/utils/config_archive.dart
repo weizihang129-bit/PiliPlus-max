@@ -7,6 +7,7 @@ import 'package:PiliPlus/build_config.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show ReplyInfo;
+import 'package:PiliPlus/models/user/danmaku_rule.dart';
 import 'package:PiliPlus/pages/my_reply/view.dart';
 import 'package:PiliPlus/pages/search/controller.dart';
 import 'package:PiliPlus/utils/accounts.dart';
@@ -37,6 +38,15 @@ abstract final class ConfigArchive {
   static const String blacklistFileName = 'blacklist.json';
   static const String replyFileName = 'reply.json';
   static const String searchFileName = 'search.json';
+
+  /// 弹幕过滤规则（屏蔽词 / 正则 / 屏蔽用户 mid）
+  ///
+  /// 存在 localCache 盒里，之前完全没进导出包，换机或换包名重装就丢。
+  static const String danmakuFileName = 'danmaku.json';
+
+  /// 已下载视频的观看进度（cid → 秒）
+  static const String progressFileName = 'progress.json';
+
   static const String fontFileName = FontUtils.kFontName;
 
   static const String _type = 'data_archive';
@@ -62,6 +72,10 @@ abstract final class ConfigArchive {
     if (reply != null) {
       zip.add(ArchiveFile.string(replyFileName, reply));
     }
+
+    zip
+      ..add(ArchiveFile.string(danmakuFileName, _exportDanmaku()))
+      ..add(ArchiveFile.string(progressFileName, _exportProgress()));
 
     if (FontUtils.fontFile.existsSync()) {
       zip.add(
@@ -137,6 +151,8 @@ abstract final class ConfigArchive {
     await apply(settingFileName, _importSettings);
     await apply(accountFileName, Accounts.importJsonAccount);
     await apply(blacklistFileName, _importBlacklist);
+    await apply(danmakuFileName, _importDanmaku);
+    await apply(progressFileName, _importProgress);
     await apply(replyFileName, _importReply);
     await apply(searchFileName, _importSearch);
 
@@ -175,7 +191,8 @@ abstract final class ConfigArchive {
     }
 
     final sourceApp = meta['appName'];
-    if (sourceApp != Constants.appName) {
+    if (sourceApp != Constants.appName &&
+        sourceApp != Constants.legacyAppName) {
       warnings.writeln('此数据包来自「$sourceApp」，与当前应用不同，可能不完全兼容');
     }
 
@@ -216,13 +233,32 @@ abstract final class ConfigArchive {
     return jsonEncode(list ?? const <String>[]);
   }
 
+  /// 弹幕过滤规则：屏蔽词、正则（取 pattern）、屏蔽用户 mid
+  static String _exportDanmaku() {
+    final rule = Pref.danmakuFilterRule;
+    return jsonEncode({
+      'dmFilterString': rule.dmFilterString,
+      'dmRegExp': rule.dmRegExp.map((e) => e.pattern).toList(),
+      'dmUid': rule.dmUid.toList(),
+    });
+  }
+
+  /// 已下载视频的观看进度。key 统一转成字符串，避免 jsonEncode 因非 String key 报错
+  static String _exportProgress() {
+    final map = GStorage.watchProgress.toMap();
+    return jsonEncode({
+      for (final e in map.entries) e.key.toString(): e.value,
+    });
+  }
+
   static String _buildMeta() => jsonEncode({
     'type': _type,
     'formatVersion': const VersionCode.fromMajorMinor(
       _majorVersion,
       _minorVersion,
     ),
-    'appName': Constants.appName,
+    // 写出内部标识而非显示名：显示名以后还可能改，标识要保持稳定
+    'appName': Constants.appId,
     'versionCode': BuildConfig.versionCode,
     'versionName': BuildConfig.versionName,
     'commitHash': BuildConfig.commitHash,
@@ -233,6 +269,8 @@ abstract final class ConfigArchive {
       settingFileName,
       accountFileName,
       blacklistFileName,
+      danmakuFileName,
+      progressFileName,
       if (GStorage.reply != null) replyFileName,
       searchFileName,
       if (FontUtils.fontFile.existsSync()) fontFileName,
@@ -254,6 +292,27 @@ abstract final class ConfigArchive {
       ..clear()
       ..addAll(Set<int>.from(list));
     Pref.blackMids = set;
+  }
+
+  static void _importDanmaku(Map<String, dynamic> data) {
+    final plain = List<String>.from(
+      data['dmFilterString'] as List? ?? const [],
+    );
+    final regex = List<String>.from(data['dmRegExp'] as List? ?? const [])
+        .map((e) => RegExp(e, caseSensitive: false))
+        .toList();
+    final uids = Set<String>.from(data['dmUid'] as List? ?? const []);
+    // 直接落盘；播放器每次都是现读 Pref.danmakuFilterRule，无需再刷内存
+    GStorage.localCache.put(
+      LocalCacheKey.danmakuFilterRules,
+      RuleFilter(plain, regex, uids),
+    );
+  }
+
+  static void _importProgress(Map<String, dynamic> data) {
+    GStorage.watchProgress.putAll({
+      for (final e in data.entries) e.key: safeToInt(e.value) ?? 0,
+    });
   }
 
   static void _importReply(List<dynamic> list) {

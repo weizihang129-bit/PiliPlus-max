@@ -5,14 +5,14 @@ class AppBarAni extends StatelessWidget {
   const AppBarAni({
     super.key,
     required this.child,
-    required this.toolbarAnimCtr,
+    required this.controller,
     required this.isTop,
     required this.isFullScreen,
     required this.removeSafeArea,
   });
 
   final Widget child;
-  final AnimationController toolbarAnimCtr;
+  final AnimationController controller;
   final bool isTop;
   final bool isFullScreen;
   final bool removeSafeArea;
@@ -50,14 +50,14 @@ class AppBarAni extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SlideTransition(
-      position: toolbarAnimCtr.drive(isTop ? _topPos : _bottomPos),
+      position: controller.drive(isTop ? _topPos : _bottomPos),
       child: DecoratedBox(
         decoration: BoxDecoration(
           gradient: isTop ? _topDecoration : _bottomDecoration,
         ),
         child: removeSafeArea
             ? child
-            : ViewSafeArea.only(
+            : ViewSafeArea(
                 left: isFullScreen,
                 right: isFullScreen,
                 child: child,

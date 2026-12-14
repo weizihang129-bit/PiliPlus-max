@@ -1,10 +1,13 @@
-import 'package:PiliPlus/utils/extension/context_ext.dart';
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart'
     show ExtendedNestedScrollViewState;
-import 'package:flutter/widgets.dart' show Curves;
+import 'package:flutter/widgets.dart' show Element, Curves;
 
 extension ExtendedNestedScrollViewStateExt on ExtendedNestedScrollViewState {
-  void refresh() => context.refresh();
+  void refresh() {
+    if (mounted) {
+      (context as Element).markNeedsBuild();
+    }
+  }
 
   void animToTop() {
     if (mounted) {

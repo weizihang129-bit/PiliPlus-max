@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_foreground">@android:color/system_neutral2_700</color>
-    <color name="ic_launcher_background">@android:color/system_accent1_100</color>
+    <!-- 固定纯白，禁止使用 @android:color/system_* —— 那是 Material You 壁纸取色，
+         会让图标底色随系统主题/壁纸变化，与母版白色对不上 -->
+    <color name="ic_launcher_foreground">#FFFFFFFF</color>
+    <color name="ic_launcher_background">#FFFFFFFF</color>
 </resources>

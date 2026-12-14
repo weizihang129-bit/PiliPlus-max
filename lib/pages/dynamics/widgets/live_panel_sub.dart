@@ -39,9 +39,10 @@ Widget livePanelSub(
         Stack(
           clipBehavior: Clip.none,
           children: [
-            AspectRatio(
-              aspectRatio: Style.aspectRatio,
-              child: NetworkImgLayer.adaptive(
+            LayoutBuilder(
+              builder: (context, constraints) => NetworkImgLayer(
+                width: constraints.maxWidth,
+                height: constraints.maxWidth / Style.aspectRatio,
                 src: live.cover,
                 quality: 40,
               ),

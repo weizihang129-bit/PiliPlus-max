@@ -14,7 +14,6 @@ class PagePanel extends StatefulWidget {
     this.bvid,
     this.cover,
 
-    this.isCurr,
     this.cidSet,
     this.onDownload,
 
@@ -29,7 +28,6 @@ class PagePanel extends StatefulWidget {
   final String? cover;
   final List<Part>? parts;
 
-  final bool? isCurr;
   final Set<int>? cidSet;
   final bool Function(Part part)? onDownload;
 
@@ -80,10 +78,12 @@ class _PagePanelState extends State<PagePanel> {
     super.initState();
     _reset();
     _scrollController = ScrollController(keepScrollOffset: false);
+    if (_isCurr && _index > 0) {
+      WidgetsBinding.instance.addPostFrameCallback(_jumpToCurrent);
+    }
   }
 
   void _jumpToCurrent([_, bool anim = false]) {
-    if (!widget.showList) return;
     final position = _scrollController.position;
     final scrollOffset = calcPageItemOffset(
       index: _index,
@@ -108,9 +108,6 @@ class _PagePanelState extends State<PagePanel> {
     } else {
       _ugcController.indexNotifier.removeListener(_listener);
       _parts = widget.parts!;
-    }
-    if ((_isCurr || widget.isCurr == true) && _index > 0) {
-      WidgetsBinding.instance.addPostFrameCallback(_jumpToCurrent);
     }
   }
 
@@ -194,7 +191,7 @@ class _PagePanelState extends State<PagePanel> {
   }
 
   Widget _buildItem(int index) {
-    final isCurr = (_isCurr || widget.isCurr == true) && _index == index;
+    final isCurr = _isCurr && _index == index;
     final item = _parts[index];
     return Container(
       width: kPageItemExtent,

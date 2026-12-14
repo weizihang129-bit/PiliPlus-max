@@ -9,8 +9,6 @@ import 'package:PiliPlus/models/dynamics/result.dart';
 import 'package:PiliPlus/models/dynamics/vote_model.dart';
 import 'package:PiliPlus/utils/color_utils.dart';
 import 'package:PiliPlus/utils/parse_int.dart';
-import 'package:PiliPlus/utils/parse_string.dart';
-import 'package:flutter/foundation.dart' show kDebugMode, Brightness;
 
 class ArticleContentModel {
   int? align;
@@ -63,22 +61,18 @@ class Pic {
   num? size;
   String? liveUrl;
   bool? isLongPic;
-  String? comment;
 
   Pic.fromJson(Map<String, dynamic> json) {
     url = json['url'];
     width = parseDimension(json['width']);
     height = parseDimension(json['height']);
-    if (json['size'] case num size) {
-      this.size = size * 1024;
-    }
+    size = parseDimension(json['size']);
     pics = (json['pics'] as List?)?.map((item) => Pic.fromJson(item)).toList();
     style = json['style'];
     liveUrl = json['live_url'];
     if (width != null && height != null) {
       isLongPic = (height! / width!) > common_style.Style.imgMaxRatio;
     }
-    comment = nonNullOrEmptyString(json['comment']);
   }
 }
 
@@ -120,7 +114,6 @@ class Text {
 class Node {
   int? nodeType;
   Word? word;
-  Link? link;
   Rich? rich;
   Formula? formula;
   String? type;
@@ -128,7 +121,6 @@ class Node {
   Node.fromJson(Map<String, dynamic> json) {
     nodeType = json['node_type'];
     word = json['word'] == null ? null : Word.fromJson(json['word']);
-    link = json['link'] == null ? null : Link.fromJson(json['link']);
     rich = json['rich'] == null ? null : Rich.fromJson(json['rich']);
     formula = json['formula'] == null
         ? null
@@ -145,45 +137,11 @@ class Formula {
   }
 }
 
-class Link {
-  String? showText;
-  String? link;
-  Style? style;
-
-  Link.fromJson(Map<String, dynamic> json) {
-    showText = json['show_text'];
-    link = json['link'];
-    style = json['style'] == null ? null : Style.fromJson(json['style']);
-  }
-
-  double get effectiveFontSize => _fontLevel2Size(style?.fontLevel);
-}
-
-int? _parseColor(dynamic rawColor) {
-  if (rawColor is! String) return null;
-  try {
-    if (rawColor.startsWith('#')) {
-      return ColourUtils.parse2Int(rawColor);
-    } else if (rawColor.startsWith('var')) {
-      // "var(--Re6, #E23D3D)"
-      return ColourUtils.parse2Int(
-        rawColor.substring(rawColor.length - 8, rawColor.length - 1),
-      );
-    }
-  } catch (_) {
-    if (kDebugMode) throw rawColor;
-  }
-  return null;
-}
-
 class Word {
   String? words;
   double? fontSize;
   Style? style;
   int? color;
-  int? darkColor;
-  int? adaptiveColor(Brightness brightness) =>
-      brightness == .dark ? darkColor ?? color : color;
   String? fontLevel;
 
   Word.fromJson(Map<String, dynamic> json) {
@@ -192,8 +150,10 @@ class Word {
       fontSize = rawSize.toDouble();
     }
     style = json['style'] == null ? null : Style.fromJson(json['style']);
-    color = _parseColor(json['color']);
-    darkColor = _parseColor(json['dark_color']);
+    if (json['color'] case final String rawColor
+        when rawColor.startsWith('#')) {
+      color = ColourUtils.parse2Int(rawColor);
+    }
     fontLevel = json['font_level'];
   }
 
@@ -201,8 +161,7 @@ class Word {
   //   "small"   → 13px
   //   "regular" → 16px（与旧版 HTML 专栏基准一致）
   //   其余/null → 同 regular
-  double get effectiveFontSize =>
-      fontSize ?? _fontLevel2Size(style?.fontLevel ?? fontLevel);
+  double get effectiveFontSize => fontSize ?? _fontLevel2Size(fontLevel);
 }
 
 double _fontLevel2Size(String? fontLevel) => switch (fontLevel) {

@@ -127,7 +127,7 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
           const SizedBox(width: 6),
         ],
       ),
-      body: ViewSafeArea.horizontal(
+      body: ViewSafeArea(
         child: Column(
           children: [
             TabBar(

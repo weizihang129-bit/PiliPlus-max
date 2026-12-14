@@ -509,7 +509,7 @@ class _EpisodePanelState extends State<EpisodePanel>
     int? view;
     int? danmaku;
     bool? isCharging;
-    bool? isCacheWidth;
+    bool? cacheWidth;
 
     switch (episode) {
       case Part part:
@@ -517,7 +517,7 @@ class _EpisodePanelState extends State<EpisodePanel>
         title = part.part!;
         duration = part.duration;
         pubdate = part.ctime;
-        isCacheWidth = part.dimension?.isCacheWidth;
+        cacheWidth = part.dimension?.cacheWidth;
         break;
       case ugc.EpisodeItem item:
         title = item.title!;
@@ -530,7 +530,7 @@ class _EpisodePanelState extends State<EpisodePanel>
             view = stat.view;
             danmaku = stat.danmaku;
           }
-          isCacheWidth = arc.dimension?.isCacheWidth;
+          cacheWidth = arc.dimension?.cacheWidth;
         }
         if (item.attribute == 8) {
           isCharging = true;
@@ -547,7 +547,7 @@ class _EpisodePanelState extends State<EpisodePanel>
           duration = item.duration == null ? null : item.duration! ~/ 1000;
         }
         pubdate = item.pubTime;
-        isCacheWidth = item.dimension?.isCacheWidth;
+        cacheWidth = item.dimension?.cacheWidth;
         break;
     }
     late final Color primary = colorScheme.primary;
@@ -591,7 +591,7 @@ class _EpisodePanelState extends State<EpisodePanel>
                           src: cover,
                           width: 160,
                           height: 100,
-                          isCacheWidth: isCacheWidth ?? true,
+                          cacheWidth: cacheWidth,
                         ),
                         if (duration != null && duration > 0)
                           PBadge(

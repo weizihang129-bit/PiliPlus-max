@@ -49,9 +49,10 @@ Widget videoSeasonWidget(
           Stack(
             clipBehavior: Clip.none,
             children: [
-              AspectRatio(
-                aspectRatio: Style.aspectRatio,
-                child: NetworkImgLayer.adaptive(
+              LayoutBuilder(
+                builder: (context, constraints) => NetworkImgLayer(
+                  width: constraints.maxWidth,
+                  height: constraints.maxWidth / Style.aspectRatio,
                   src: cover,
                   quality: 40,
                 ),

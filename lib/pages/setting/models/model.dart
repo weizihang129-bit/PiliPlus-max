@@ -1,5 +1,6 @@
-import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/models/common/ban_word_store.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
+import 'package:PiliPlus/pages/ban_word/ban_word_args.dart';
 import 'package:PiliPlus/pages/setting/widgets/normal_item.dart';
 import 'package:PiliPlus/pages/setting/widgets/popup_item.dart';
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
@@ -212,61 +213,30 @@ SettingsModel getBanWordModel({
   required ValueChanged<RegExp> onChanged,
   String? banScope,
 }) {
-  String banWord = GStorage.setting.get(key, defaultValue: '');
   return NormalModel(
     leading: const Icon(Icons.filter_alt_outlined),
     title: title,
     getSubtitle: () {
-      final subtitle = banWord.isEmpty ? "点击添加" : banWord;
-      if (banScope != null) {
-        return '作用域: $banScope\n$subtitle';
-      }
-      return subtitle;
+      final set = BanWordStore.load(key);
+      final words = <String>[...set.plain, ...set.regex];
+      final desc = words.isEmpty
+          ? '点击添加'
+          : words.length <= 3
+          ? '已设置 ${words.length} 个：${words.join('、')}'
+          : '已设置 ${words.length} 个：${words.take(3).join('、')}…';
+      return banScope == null ? desc : '作用域：$banScope\n$desc';
     },
-    onTap: (context, setState) {
-      String editValue = banWord;
-      showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          constraints: Style.dialogFixedConstraints,
-          title: Text(title),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('使用|隔开，如：尝试|测试'),
-              TextFormField(
-                autofocus: true,
-                initialValue: editValue,
-                textInputAction: TextInputAction.newline,
-                minLines: 1,
-                maxLines: 4,
-                onChanged: (value) => editValue = value,
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: Get.back,
-              child: Text(
-                '取消',
-                style: TextStyle(color: ColorScheme.of(context).outline),
-              ),
-            ),
-            TextButton(
-              child: const Text('保存'),
-              onPressed: () {
-                Get.back();
-                banWord = editValue;
-                setState();
-                onChanged(RegExp(banWord, caseSensitive: false));
-                SmartDialog.showToast('已保存');
-                GStorage.setting.put(key, banWord);
-              },
-            ),
-          ],
+    onTap: (context, setState) async {
+      await Get.toNamed(
+        '/banWord',
+        arguments: BanWordArgs(
+          title: title,
+          key: key,
+          onChanged: onChanged,
+          scope: banScope,
         ),
       );
+      setState();
     },
   );
 }

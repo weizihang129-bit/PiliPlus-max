@@ -60,6 +60,10 @@ class VideoReplyReplyController extends ReplyController
 
   late final removedReply = HashMap<Int64, ReplyInfo>();
 
+  /// 界面展示用：扣除本地关键词/等级/黑名单过滤后的可见条数。
+  /// 线程模式下被过滤的回复会以「已屏蔽」占位行出现，此时不用它。
+  final visibleCount = RxnInt();
+
   @override
   void onInit() {
     super.onInit();
@@ -81,7 +85,11 @@ class VideoReplyReplyController extends ReplyController
 
     // reply2Reply // isDialogue.not
     if (data is DetailListReply) {
+      // root.count 是服务端可见口径；普通列表模式下被本地规则过滤的回复
+      // 直接不渲染，这里同步算出实际可见条数供顶部展示
       count.value = data.root.count.toInt();
+      final visible = count.value - removedReply.length;
+      visibleCount.value = visible < 0 ? 0 : visible;
       if (isRefresh && !hasRoot) {
         firstFloor.value ??= data.root;
       }
@@ -174,6 +182,9 @@ class VideoReplyReplyController extends ReplyController
     if (loadingState.value.isSuccess) {
       index.value = null;
     }
+    // 重新从第一页拉取，被过滤记录同步清空，避免它跨刷新累积
+    removedReply.clear();
+    visibleCount.value = null;
     return super.onReload();
   }
 
@@ -308,6 +319,8 @@ class VideoReplyReplyController extends ReplyController
     if (replyTree.rawValue != null) return Future.syncValue(null);
     if (_inflightReply != null) await _inflightReply;
     _cancelReplyTimer();
+    removedReply.clear();
+    visibleCount.value = null;
     return super.onRefresh();
   }
 

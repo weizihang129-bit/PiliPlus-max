@@ -107,7 +107,7 @@ class _DLNAPageState extends State<DLNAPage> {
       body: CustomScrollView(
         slivers: [
           if (_isSearching) linearLoading,
-          ViewSliverSafeArea.all(sliver: _buildBody(colorScheme)),
+          ViewSliverSafeArea(sliver: _buildBody(colorScheme)),
         ],
       ),
     );

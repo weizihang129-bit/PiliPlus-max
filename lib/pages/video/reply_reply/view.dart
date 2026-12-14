@@ -79,7 +79,7 @@ class VideoReplyReplyPanel extends CommonSlidePage {
             ),
           ],
         ),
-        body: ViewSafeArea.horizontal(
+        body: ViewSafeArea(
           child: VideoReplyReplyPanel(
             enableSlide: false,
             oid: oid,
@@ -224,7 +224,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
           child: ReplyItemGrpc(
             replyItem: firstFloor,
             replyLevel: 2,
-            needsDivider: false,
+            needDivider: false,
             onReply: (replyItem) => controller.onReply(replyItem, index: -1),
             upMid: widget.upMid ?? controller.upMid,
             onCheckReply: controller.onCheckReply,
@@ -251,8 +251,12 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
           children: [
             Obx(
               () {
-                final count = controller.count.value;
-                return count != -1
+                // 线程模式下被过滤的回复有「已屏蔽」占位行，仍按服务端计数；
+                // 普通列表模式没有占位，用扣除过滤后的可见条数
+                final count = controller.showReplyTree
+                    ? controller.count.value
+                    : (controller.visibleCount.value ?? controller.count.value);
+                return count > 0
                     ? Text(
                         '相关回复共${NumUtils.numFormat(count)}条',
                         style: const TextStyle(fontSize: 13),
@@ -359,7 +363,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
                 replyLevel: 2,
                 upMid: controller.upMid,
                 onCheckReply: controller.onCheckReply,
-                needsDivider: false,
+                needDivider: false,
                 depth: node.depth,
                 reason: node.reason,
                 onReply: (reply) => controller.onReplyByTreeNode(index, reply),

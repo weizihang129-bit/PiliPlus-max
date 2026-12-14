@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -73,9 +72,15 @@ class FloatingNavigationBar extends StatelessWidget {
         navigationBarTheme.labelBehavior ??
         defaults.labelBehavior!;
 
-    return ViewSafeArea.horizontal(
-      bottom: true,
-      minBottom: bottomPadding,
+    final padding = MediaQuery.viewPaddingOf(context);
+
+    return Padding(
+      padding: .fromLTRB(
+        padding.left,
+        0,
+        padding.right,
+        bottomPadding + padding.bottom,
+      ),
       child: SizedBox(
         height: _kNavigationHeight,
         width: destinations.length * _kIndicatorWidth,

@@ -23,16 +23,22 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
     defaultConfig {
-        applicationId = "com.example.piliplus"
+        // 2.2.1.38 起改用独立包名，与上游原版 PiliPlus 共存
+        // 只动 applicationId，namespace 保持不变（Java/Kotlin/R 类/MethodChannel/
+        // 通知渠道全部按 namespace 走，改动它们才会真的出事）
+        // 注意：改包名 = 换数据目录，升级前必须先导出数据包
+        applicationId = "com.example.piliplus.max"
         minSdk = flutter.minSdkVersion
         targetSdk = 37
         versionCode = flutter.versionCode
-        versionName = flutter.versionName
+        // 本机构建的小版本号：2.2.1.01 / 2.2.1.02 ...
+        // 每次改动递增一位，versionCode 同步递增，保证可覆盖安装升级
+        versionName = "2.2.1.48"
     }
 
     packagingOptions.jniLibs.useLegacyPackaging = true
@@ -70,7 +76,7 @@ android {
                 resValue(
                     type = "string",
                     name = "app_name",
-                    value = "PiliPlus dev",
+                    value = "PiliPlus max dev",
                 )
             }
             proguardFiles(
@@ -93,10 +99,16 @@ android {
 
 kotlin {
     compilerOptions {
-        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // 系统悬浮窗小窗播放用
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-datasource:1.4.1")
 }

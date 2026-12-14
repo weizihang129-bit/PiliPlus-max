@@ -1,0 +1,122 @@
+import 'dart:convert';
+
+/// 关键词过滤规则集：普通词按字面量匹配，正则按用户原样匹配。
+///
+/// 存储为 JSON：`{"v":2,"plain":["1.5万","C++"],"regex":["^\\d{4,}$"]}`
+/// 旧数据（`a|b|c` 单串）通过 [BanWordSet.fromLegacy] 一次性迁移。
+class BanWordSet {
+  const BanWordSet({this.plain = const [], this.regex = const []});
+
+  final List<String> plain;
+  final List<String> regex;
+
+  static const _version = 2;
+  static const empty = BanWordSet();
+
+  bool get isEmpty => plain.isEmpty && regex.isEmpty;
+  int get length => plain.length + regex.length;
+
+  factory BanWordSet.decodeV2(String? raw) {
+    if (raw == null || raw.isEmpty) return empty;
+    try {
+      final map = jsonDecode(raw);
+      if (map is! Map<String, dynamic>) return empty;
+      List<String> read(String key) =>
+          (map[key] as List?)
+              ?.whereType<String>()
+              .map((e) => e.trim())
+              .where((e) => e.isNotEmpty)
+              .toList(growable: false) ??
+          const [];
+      return BanWordSet(plain: read('plain'), regex: read('regex'));
+    } catch (_) {
+      return empty;
+    }
+  }
+
+  /// 旧版单串：优先按顶层 `|` 拆分（每段独立成一个胶囊），
+  /// 含分组/字符类等无法安全拆分时整体作为一条正则。
+  ///
+  /// 整串根本不是合法正则时（外部导入或极早期脏数据），按普通词处理，
+  /// 避免迁移后这条规则被 [buildRegExp] 静默跳过、等于丢配置。
+  factory BanWordSet.fromLegacy(String? raw) {
+    final s = raw?.trim() ?? '';
+    if (s.isEmpty) return empty;
+    final parts = _splitTopLevel(s);
+    if (!_isValidRegExp(s)) {
+      return BanWordSet(plain: parts ?? [s]);
+    }
+    if (parts != null && parts.every(_isValidRegExp)) {
+      return BanWordSet(regex: parts);
+    }
+    return BanWordSet(regex: [s]);
+  }
+
+  String encode() => jsonEncode({'v': _version, 'plain': plain, 'regex': regex});
+
+  /// 运行时 RegExp。[invalid] 会收集语法有误、被跳过的正则，供 UI 提示。
+  ///
+  /// 空集返回 `RegExp('')`，其 pattern 为空，调用方用
+  /// `pattern.isNotEmpty` 判断是否启用，与原有代码一致。
+  RegExp buildRegExp({List<String>? invalid}) {
+    final parts = <String>[];
+    for (final w in plain) {
+      if (w.isNotEmpty) parts.add(RegExp.escape(w));
+    }
+    for (final r in regex) {
+      if (r.isEmpty) continue;
+      try {
+        RegExp(r);
+        parts.add('(?:$r)');
+      } on FormatException {
+        invalid?.add(r);
+      }
+    }
+    if (parts.isEmpty) return RegExp('');
+    return RegExp(parts.join('|'), caseSensitive: false);
+  }
+
+  BanWordSet copyWith({List<String>? plain, List<String>? regex}) =>
+      BanWordSet(plain: plain ?? this.plain, regex: regex ?? this.regex);
+
+  // 仅在「括号 / 字符类都闭合」时才按顶层 | 拆分，否则返回 null
+  static List<String>? _splitTopLevel(String s) {
+    final out = <String>[];
+    var depth = 0;
+    var inClass = false;
+    var start = 0;
+    for (var i = 0; i < s.length; i++) {
+      final c = s[i];
+      if (c == '\\') {
+        i++; // 跳过被转义的字符，\| \( 之类不参与结构判断
+        continue;
+      }
+      if (inClass) {
+        if (c == ']') inClass = false;
+        continue;
+      }
+      if (c == '[') {
+        inClass = true;
+      } else if (c == '(') {
+        depth++;
+      } else if (c == ')') {
+        if (--depth < 0) return null;
+      } else if (c == '|' && depth == 0) {
+        out.add(s.substring(start, i).trim());
+        start = i + 1;
+      }
+    }
+    if (depth != 0 || inClass) return null;
+    out.add(s.substring(start).trim());
+    return out.where((e) => e.isNotEmpty).toList();
+  }
+
+  static bool _isValidRegExp(String s) {
+    try {
+      RegExp(s);
+      return true;
+    } on FormatException {
+      return false;
+    }
+  }
+}

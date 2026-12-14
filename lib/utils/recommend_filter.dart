@@ -1,4 +1,6 @@
+import 'package:PiliPlus/models/common/ban_word_store.dart';
 import 'package:PiliPlus/models/model_video.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 
 abstract final class RecommendFilter {
@@ -7,10 +9,9 @@ abstract final class RecommendFilter {
   static int minLikeRatioForRecommend = Pref.minLikeRatioForRecommend;
   static bool exemptFilterForFollowed = Pref.exemptFilterForFollowed;
   static bool applyFilterToRelatedVideos = Pref.applyFilterToRelatedVideos;
-  static RegExp rcmdRegExp = RegExp(
-    Pref.banWordForRecommend,
-    caseSensitive: false,
-  );
+  static RegExp rcmdRegExp = BanWordStore.load(
+    SettingBoxKey.banWordForRecommend,
+  ).buildRegExp();
   static bool enableFilter = rcmdRegExp.pattern.isNotEmpty;
 
   // (web/app)rcmd

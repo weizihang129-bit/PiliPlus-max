@@ -4,7 +4,10 @@ import 'package:PiliPlus/grpc/bilibili/pagination.pb.dart';
 import 'package:PiliPlus/grpc/grpc_req.dart';
 import 'package:PiliPlus/grpc/url.dart';
 import 'package:PiliPlus/http/loading_state.dart';
+import 'package:PiliPlus/models/common/ban_word_store.dart';
 import 'package:PiliPlus/utils/global_data.dart';
+import 'package:PiliPlus/utils/reply_official_fixup.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:fixnum/fixnum.dart';
 
@@ -12,10 +15,10 @@ abstract final class ReplyGrpc {
   static bool antiGoodsReply = Pref.antiGoodsReply;
   static var blockAtOnlyReply = Pref.blockAtOnlyReply;
   static var blockReplyAtCount = Pref.blockReplyAtCount;
-  static RegExp replyRegExp = RegExp(
-    Pref.banWordForReply,
-    caseSensitive: false,
-  );
+  static var replyShieldLevel = Pref.replyShieldLevel;
+  static RegExp replyRegExp = BanWordStore.load(
+    SettingBoxKey.banWordForReply,
+  ).buildRegExp();
   static bool enableFilter = replyRegExp.pattern.isNotEmpty;
 
   // static Future replyInfo({required int rpid}) {
@@ -96,8 +99,22 @@ abstract final class ReplyGrpc {
         reply.content.atNameToMid.length >= blockReplyAtCount!;
   }
 
+  /// 按评论者账号等级屏蔽：低于 [replyShieldLevel] 即移除
+  ///
+  /// 规则：**必须确认等级才放行**。protobuf 的 member 是非空 getter，
+  /// 字段未下发时返回默认实例（level = 0），无法区分「真 LV0」与「无数据」，
+  /// 因此拿不到 member 的一律按低等级处理（宁杀错不放过的口径）。
+  @pragma('vm:prefer-inline')
+  static bool _blockLowLevel(ReplyInfo reply) {
+    final minLevel = replyShieldLevel;
+    if (minLevel <= 0) return false;
+    if (!reply.hasMember()) return true;
+    return reply.member.level.toInt() < minLevel;
+  }
+
   static bool needRemoveGrpc(ReplyInfo reply) {
     return GlobalData().blackMids.contains(reply.mid.toInt()) ||
+        _blockLowLevel(reply) ||
         _blockReplyAtCount(reply) ||
         _blockAtOnlyReply(reply) ||
         (antiGoodsReply && _needRemoveGoodGrpc(reply)) ||
@@ -128,6 +145,12 @@ abstract final class ReplyGrpc {
       MainListReply.fromBuffer,
     );
     if (res case Success(:final response)) {
+      // gRPC 不下发 official_verify_type，先补齐认证角标再过滤
+      await ReplyOfficialFixup.apply([
+        ...response.replies,
+        if (response.hasUpTop()) ...response.upTop.replies,
+      ]);
+
       // keyword filter
       if (response.hasUpTop()) {
         final topReply = response.upTop;

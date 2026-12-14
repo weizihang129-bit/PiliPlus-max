@@ -33,7 +33,7 @@ Future<VideoPlayerServiceHandler> initAudioService() {
   if (Platform.isLinux) {
     AudioServiceMpris.init(
       dBusName: 'com.example.piliplus.audio',
-      identity: Constants.appName,
+      identity: Constants.appId,
       desktopEntry: 'com.example.piliplus',
       canGoNext: true,
       canGoPrevious: true,
@@ -46,7 +46,7 @@ Future<VideoPlayerServiceHandler> initAudioService() {
     builder: VideoPlayerServiceHandler.new,
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'com.example.piliplus.audio',
-      androidNotificationChannelName: 'Audio Service ${Constants.appName}',
+      androidNotificationChannelName: 'Audio Service ${Constants.appId}',
       androidNotificationOngoing: true,
       androidStopForegroundOnPause: true,
       fastForwardInterval: Duration(seconds: 10),
@@ -62,18 +62,6 @@ typedef _StatusConfig = (
   bool isBuffering,
   bool isLive,
   double speed,
-);
-
-const _skipToPrevious = MediaControl(
-  androidIcon: 'drawable/ic_player_skip_previous',
-  label: 'Previous',
-  action: .skipToPrevious,
-);
-
-const _skipToNext = MediaControl(
-  androidIcon: 'drawable/ic_player_skip_next',
-  label: 'Next',
-  action: .skipToNext,
 );
 
 class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
@@ -105,7 +93,6 @@ class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
   Future<void>? Function(Duration position)? onSeek;
   void Function()? onSkipToNext;
   void Function()? onSkipToPrevious;
-  bool Function()? hasEpisodes;
 
   @override
   Future<void> play() {
@@ -127,11 +114,9 @@ class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
       final tag = playOwner.tag;
       try {
         return switch (playOwner.type) {
-          const (UgcIntroController) => Get.find<UgcIntroController>(tag: tag),
-          const (PgcIntroController) => Get.find<PgcIntroController>(tag: tag),
-          const (LocalIntroController) => Get.find<LocalIntroController>(
-            tag: tag,
-          ),
+          UgcIntroController _ => Get.find<UgcIntroController>(tag: tag),
+          PgcIntroController _ => Get.find<PgcIntroController>(tag: tag),
+          LocalIntroController _ => Get.find<LocalIntroController>(tag: tag),
           _ => throw UnimplementedError(playOwner.type.toString()),
         };
       } catch (_) {
@@ -236,10 +221,6 @@ class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
     );
   }
 
-  bool get _hasEpisodes {
-    return hasEpisodes?.call() ?? _findIntroController()?.hasEpisodes ?? false;
-  }
-
   void _updateState(
     AudioProcessingState state,
     bool playing,
@@ -247,18 +228,15 @@ class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
     required Duration position,
     required double speed,
   }) {
-    final hasEpisodes = !isLive && _hasEpisodes;
     playbackState.add(
       playbackState.value.copyWith(
         processingState: state,
         updatePosition: position,
         speed: speed,
         controls: [
-          if (hasEpisodes) _skipToPrevious,
           if (isLive) _refresh else _rewind,
           if (playing) _pause else _play,
           if (isLive) _dm else _fastForward,
-          if (hasEpisodes) _skipToNext,
         ],
         playing: playing,
         systemActions: const {.seek},

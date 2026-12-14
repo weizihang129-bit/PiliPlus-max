@@ -1,21 +1,19 @@
 import 'dart:io' show Platform;
+import 'dart:math' as math;
 
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
-import 'package:PiliPlus/common/widgets/button/style.dart';
 import 'package:PiliPlus/common/widgets/dialog/report_member.dart';
 import 'package:PiliPlus/common/widgets/dynamic_sliver_app_bar/dynamic_sliver_app_bar.dart';
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
-import 'package:PiliPlus/common/widgets/modal_bottom_sheet_layout.dart';
-import 'package:PiliPlus/common/widgets/scroll_behavior.dart';
+import 'package:PiliPlus/common/widgets/scroll_behavior.dart'
+    show NoOverscrollIndicator;
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
-import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/http/live.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/models_new/live/live_medal_wall/data.dart';
-import 'package:PiliPlus/models_new/space/space/data.dart';
 import 'package:PiliPlus/models_new/space/space/reservation_card_list.dart';
 import 'package:PiliPlus/pages/coin_log/controller.dart';
 import 'package:PiliPlus/pages/exp_log/controller.dart';
@@ -39,7 +37,6 @@ import 'package:PiliPlus/pages/member_video_web/season_series/view.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
-import 'package:PiliPlus/utils/extension/context_ext.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -67,14 +64,6 @@ class _MemberPageState extends State<MemberPage> {
   PageController getHeaderController() =>
       _headerController ??= PageController();
 
-  late ColorScheme colorScheme;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    colorScheme = ColorScheme.of(context);
-  }
-
   @override
   void initState() {
     super.initState();
@@ -95,58 +84,12 @@ class _MemberPageState extends State<MemberPage> {
     super.dispose();
   }
 
-  List<Widget> _headerSliverBuilder(
-    BuildContext context,
-    bool innerBoxIsScrolled,
-    SpaceData? response,
-  ) {
-    if (response != null) {
-      return [
-        DynamicSliverAppBar.medium(
-          actions: _actions(),
-          title: Text(_userController.username ?? ''),
-          flexibleSpace: Obx(
-            () => UserInfoCard(
-              isOwner: _userController.mid == _userController.account.mid,
-              relation: _userController.relation.value,
-              card: response.card!,
-              images: response.images!,
-              onFollow: () => _userController.onFollow(context),
-              live: _userController.live,
-              silence: _userController.silence,
-              headerControllerBuilder: getHeaderController,
-              showLiveMedalWall: _showLiveMedalWall,
-              charges: _userController.charges,
-              chargeCount: _userController.chargeCount,
-              guards: _userController.guards,
-              guardCount: _userController.guardCount,
-              hasMedal: _userController.medal == 1,
-            ),
-          ),
-        ),
-      ];
-    }
-    return [
-      SliverAppBar(
-        pinned: true,
-        actions: _actions(),
-        title: GestureDetector(
-          onTap: _userController.onReload,
-          behavior: .opaque,
-          child: Text(_userController.username ?? ''),
-        ),
-      ),
-    ];
-  }
-
-  double _pinnedHeaderSliverHeightBuilder(double viewportDimension) {
-    return kToolbarHeight + MediaQuery.viewPaddingOf(context).top;
-  }
-
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context).colorScheme;
+    final padding = MediaQuery.viewPaddingOf(context);
     return Material(
-      color: colorScheme.surface,
+      color: theme.surface,
       child: Obx(
         () => switch (_userController.loadingState.value) {
           Loading() => m3eLoading,
@@ -154,11 +97,51 @@ class _MemberPageState extends State<MemberPage> {
             onlyOneScrollInBody: true,
             key: _userController.scrollKey,
             scrollBehavior: const NoOverscrollIndicator(),
-            pinnedHeaderSliverHeightBuilder: _pinnedHeaderSliverHeightBuilder,
-            headerSliverBuilder: (context, innerBoxIsScrolled) =>
-                _headerSliverBuilder(context, innerBoxIsScrolled, response),
+            pinnedHeaderSliverHeightBuilder: () =>
+                kToolbarHeight + MediaQuery.viewPaddingOf(context).top,
+            headerSliverBuilder: (context, innerBoxIsScrolled) {
+              if (response != null) {
+                return [
+                  DynamicSliverAppBar.medium(
+                    actions: _actions(theme),
+                    title: Text(_userController.username ?? ''),
+                    flexibleSpace: Obx(
+                      () => UserInfoCard(
+                        isOwner:
+                            _userController.mid == _userController.account.mid,
+                        relation: _userController.relation.value,
+                        card: response.card!,
+                        images: response.images!,
+                        onFollow: () => _userController.onFollow(context),
+                        live: _userController.live,
+                        silence: _userController.silence,
+                        headerControllerBuilder: getHeaderController,
+                        showLiveMedalWall: _showLiveMedalWall,
+                        charges: _userController.charges,
+                        chargeCount: _userController.chargeCount,
+                        guards: _userController.guards,
+                        guardCount: _userController.guardCount,
+                        hasMedal: _userController.medal == 1,
+                      ),
+                    ),
+                  ),
+                ];
+              }
+              return [
+                SliverAppBar(
+                  pinned: true,
+                  actions: _actions(theme),
+                  title: GestureDetector(
+                    onTap: _userController.onReload,
+                    behavior: HitTestBehavior.opaque,
+                    child: Text(_userController.username ?? ''),
+                  ),
+                ),
+              ];
+            },
             body: _userController.tab2?.isNotEmpty == true
-                ? ViewSafeArea.horizontal(
+                ? Padding(
+                    padding: .only(left: padding.left, right: padding.right),
                     child: Column(
                       children: [
                         if ((_userController.tab2?.length ?? 0) > 1)
@@ -169,7 +152,7 @@ class _MemberPageState extends State<MemberPage> {
                               controller: _userController.tabController,
                               tabs: _userController.tabs,
                               onTap: _userController.onTapTab,
-                              dividerColor: colorScheme.outline.withValues(
+                              dividerColor: theme.outline.withValues(
                                 alpha: 0.2,
                               ),
                             ),
@@ -189,13 +172,13 @@ class _MemberPageState extends State<MemberPage> {
     );
   }
 
-  Widget _reserveBtn(List<ReservationCardItem> list) {
+  Widget _reserveBtn(List<ReservationCardItem> list, ColorScheme theme) {
     return IconButton(
       tooltip: '预约',
       onPressed: () => _showReserveList(list),
       icon: ReserveButton(
         count: list.length,
-        color: colorScheme.onSurfaceVariant,
+        color: theme.onSurfaceVariant,
         child: const Icon(Icons.notifications_none),
       ),
     );
@@ -206,11 +189,13 @@ class _MemberPageState extends State<MemberPage> {
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
-      constraints: const BoxConstraints(),
+      constraints: BoxConstraints(
+        maxWidth: math.min(640, MediaQuery.shortestSideOf(context)),
+      ),
       builder: (context) {
         final scheme = ColorScheme.of(context);
-        final child = ViewSafeArea.bottom(
-          minBottom: 30,
+        return Padding(
+          padding: .only(bottom: MediaQuery.viewPaddingOf(context).bottom + 30),
           child: Column(
             mainAxisSize: .min,
             children: [
@@ -245,33 +230,24 @@ class _MemberPageState extends State<MemberPage> {
                           e
                             ..total += isFollow ? -1 : 1
                             ..isFollow = !isFollow;
-                          // ignore: use_build_context_synchronously
-                          context.refresh();
+                          if (!context.mounted) return;
+                          (context as Element).markNeedsBuild();
                         } else {
                           res.toast();
                         }
                       },
-                      style: ButtonStyle(
-                        tapTargetSize: .shrinkWrap,
-                        visualDensity: const .new(horizontal: -2, vertical: -3),
-                        padding: const WidgetStatePropertyAll(
-                          .symmetric(horizontal: 10),
-                        ),
-                        shape: const WidgetStatePropertyAll(
-                          RoundedRectangleBorder(
-                            borderRadius: .all(.circular(6)),
-                          ),
-                        ),
-                        overlayColor: e.isFollow
-                            ? overlayColor(scheme.outline)
-                            : null,
-                        foregroundColor: e.isFollow
-                            ? WidgetStatePropertyAll(scheme.outline)
-                            : null,
+                      style: FilledButton.styleFrom(
                         backgroundColor: e.isFollow
-                            ? WidgetStatePropertyAll(scheme.onInverseSurface)
+                            ? scheme.onInverseSurface
                             : null,
-                        minimumSize: const WidgetStatePropertyAll(Size(68, 40)),
+                        foregroundColor: e.isFollow ? scheme.outline : null,
+                        tapTargetSize: .shrinkWrap,
+                        minimumSize: const Size(68, 40),
+                        padding: const .symmetric(horizontal: 10),
+                        visualDensity: const .new(horizontal: -2, vertical: -3),
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: .all(.circular(6)),
+                        ),
                       ),
                       child: Text(
                         '${e.isFollow ? '已' : ''}预约',
@@ -354,14 +330,13 @@ class _MemberPageState extends State<MemberPage> {
             ],
           ),
         );
-        return ModalBottomSheetLayout.width(child: child);
       },
     );
   }
 
-  List<Widget> _actions() => [
+  List<Widget> _actions(ColorScheme theme) => [
     if (_userController.reserves?.isNotEmpty ?? false)
-      _reserveBtn(_userController.reserves!),
+      _reserveBtn(_userController.reserves!, theme),
     IconButton(
       tooltip: '搜索',
       onPressed: () => Get.toNamed(
@@ -376,10 +351,10 @@ class _MemberPageState extends State<MemberPage> {
           PopupMenuItem(
             onTap: () => _userController.blockUser(context),
             child: Row(
-              spacing: 10,
-              mainAxisSize: .min,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 const Icon(Icons.block, size: 19),
+                const SizedBox(width: 10),
                 Text(
                   _userController.relation.value != 128 ? '加入黑名单' : '移除黑名单',
                 ),
@@ -391,10 +366,10 @@ class _MemberPageState extends State<MemberPage> {
             PopupMenuItem(
               onTap: _userController.onRemoveFan,
               child: const Row(
-                spacing: 10,
-                mainAxisSize: .min,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.remove_circle_outline_outlined, size: 19),
+                  SizedBox(width: 10),
                   Text('移除粉丝'),
                 ],
               ),
@@ -403,10 +378,10 @@ class _MemberPageState extends State<MemberPage> {
         PopupMenuItem(
           onTap: _userController.shareUser,
           child: Row(
-            spacing: 10,
-            mainAxisSize: .min,
+            mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(Icons.share_outlined, size: 19),
+              const SizedBox(width: 10),
               Text(
                 _userController.account.mid != _mid ? '分享UP主' : '分享我的主页',
               ),
@@ -417,22 +392,54 @@ class _MemberPageState extends State<MemberPage> {
           PopupMenuItem(
             onTap: _createShortcut,
             child: const Row(
-              spacing: 10,
-              mainAxisSize: .min,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(Icons.add_box_outlined, size: 19),
+                SizedBox(width: 10),
                 Text('添加至桌面'),
               ],
             ),
           ),
+        // if (_userController.hasCharge)
+        //   PopupMenuItem(
+        //     onTap: () => UpowerRankPage.toUpowerRank(
+        //       mid: _userController.mid,
+        //       name: _userController.username ?? '',
+        //       count: _userController.chargeCount,
+        //     ),
+        //     child: const Row(
+        //       mainAxisSize: MainAxisSize.min,
+        //       children: [
+        //         Icon(Icons.electric_bolt, size: 19),
+        //         SizedBox(width: 10),
+        //         Text('充电排行榜'),
+        //       ],
+        //     ),
+        //   ),
+        // if (_userController.hasGuard)
+        //   PopupMenuItem(
+        //     onTap: () => MemberGuard.toMemberGuard(
+        //       mid: _userController.mid,
+        //       name: _userController.username ?? '',
+        //       count: _userController.guardCount,
+        //     ),
+        //     child: const Row(
+        //       mainAxisSize: MainAxisSize.min,
+        //       children: [
+        //         Icon(Icons.anchor, size: 19),
+        //         SizedBox(width: 10),
+        //         Text('大航海舰队'),
+        //       ],
+        //     ),
+        //   ),
         if (Get.isRegistered<MemberContributeCtr>(tag: _heroTag))
           PopupMenuItem(
             onTap: _toWebArchive,
             child: const Row(
-              spacing: 10,
-              mainAxisSize: .min,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(Icons.extension_outlined, size: 19),
+                SizedBox(width: 10),
                 Text('网页投稿'),
               ],
             ),
@@ -451,10 +458,10 @@ class _MemberPageState extends State<MemberPage> {
               PopupMenuItem(
                 onTap: _userController.vipExpAdd,
                 child: const Row(
-                  spacing: 10,
-                  mainAxisSize: .min,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.upcoming_outlined, size: 19),
+                    SizedBox(width: 10),
                     Text('大会员经验'),
                   ],
                 ),
@@ -539,10 +546,10 @@ class _MemberPageState extends State<MemberPage> {
               PopupMenuItem(
                 onTap: _showFollowTime,
                 child: const Row(
-                  spacing: 10,
-                  mainAxisSize: .min,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.more_time_outlined, size: 19),
+                    SizedBox(width: 10),
                     Text('关注时间'),
                   ],
                 ),
@@ -555,17 +562,17 @@ class _MemberPageState extends State<MemberPage> {
                 mid: _mid,
               ),
               child: Row(
-                spacing: 10,
-                mainAxisSize: .min,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
                     Icons.error_outline,
                     size: 19,
-                    color: colorScheme.error,
+                    color: theme.error,
                   ),
+                  const SizedBox(width: 10),
                   Text(
                     '举报',
-                    style: TextStyle(color: colorScheme.error),
+                    style: TextStyle(color: theme.error),
                   ),
                 ],
               ),
@@ -623,8 +630,10 @@ class _MemberPageState extends State<MemberPage> {
           actions: [
             TextButton(
               onPressed: Get.back,
-              style: overlayStyle(ColorScheme.of(context).outline),
-              child: const Text('取消'),
+              child: Text(
+                '关闭',
+                style: TextStyle(color: ColorScheme.of(context).outline),
+              ),
             ),
           ],
         ),

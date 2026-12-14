@@ -62,7 +62,7 @@ class _VoteDecorationPainter extends BoxPainter {
   final VoteDecoration _decoration;
 
   Paint? _cachedBackgroundPaint;
-  Paint _getBackgroundPaint() {
+  Paint _getBackgroundPaint(Rect rect, TextDirection? textDirection) {
     if (_cachedBackgroundPaint == null) {
       final paint = Paint()..color = _decoration.color;
       _cachedBackgroundPaint = paint;
@@ -71,49 +71,43 @@ class _VoteDecorationPainter extends BoxPainter {
     return _cachedBackgroundPaint!;
   }
 
+  void _paintBox(
+    Canvas canvas,
+    Rect rect,
+    Paint paint,
+    TextDirection? textDirection,
+  ) {
+    if (_decoration.percentage == 1.0) {
+      canvas.drawRRect(
+        _decoration.borderRadius.resolve(textDirection).toRRect(rect),
+        paint,
+      );
+    } else {
+      final borderRadius = BorderRadius.horizontal(
+        left: _decoration.borderRadius.topLeft,
+      );
+      canvas.drawRRect(
+        borderRadius.resolve(textDirection).toRRect(rect),
+        paint,
+      );
+    }
+  }
+
   void _paintBackgroundColor(
     Canvas canvas,
     Rect rect,
-    ImageConfiguration configuration,
-    Offset offset,
+    TextDirection? textDirection,
   ) {
-    final percentage = _decoration.percentage;
-    if (percentage <= 0) return;
-    final paint = _getBackgroundPaint();
-
-    if (percentage >= 1.0) {
-      canvas.drawRRect(
-        _decoration.borderRadius.toRRect(_adjustedRectOnOutlinedBorder(rect)),
-        paint,
-      );
-      return;
-    }
-
-    rect = _adjustedRectOnOutlinedBorder(
-      offset &
-          Size(
-            configuration.size!.width * percentage,
-            configuration.size!.height,
-          ),
+    final Rect adjustedRect = _adjustedRectOnOutlinedBorder(
+      rect,
+      textDirection,
     );
-    final borderRadius = BorderRadius.horizontal(
-      left: _decoration.borderRadius.topLeft,
+    _paintBox(
+      canvas,
+      adjustedRect,
+      _getBackgroundPaint(rect, textDirection),
+      textDirection,
     );
-    final radius = _decoration.borderRadius.topLeft.x;
-    if (rect.width < radius) {
-      canvas
-        ..save()
-        ..clipRect(rect)
-        ..drawRRect(
-          borderRadius.toRRect(
-            .fromLTWH(rect.left, rect.top, radius, rect.height),
-          ),
-          paint,
-        )
-        ..restore();
-    } else {
-      canvas.drawRRect(borderRadius.toRRect(rect), paint);
-    }
   }
 
   double _calculateAdjustedSide(BorderSide side) {
@@ -123,7 +117,7 @@ class _VoteDecorationPainter extends BoxPainter {
     return 0;
   }
 
-  Rect _adjustedRectOnOutlinedBorder(Rect rect) {
+  Rect _adjustedRectOnOutlinedBorder(Rect rect, TextDirection? textDirection) {
     final border = _decoration.border as Border;
 
     final EdgeInsets insets =
@@ -146,15 +140,28 @@ class _VoteDecorationPainter extends BoxPainter {
   @override
   void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
     assert(configuration.size != null);
-    final rect = offset & configuration.size!;
-    final textDirection = configuration.textDirection;
-    _paintBackgroundColor(canvas, rect, configuration, offset);
+    final Rect rect = offset & configuration.size!;
+    final TextDirection? textDirection = configuration.textDirection;
+    if (_decoration.percentage > 0) {
+      final Rect bgRect;
+      if (_decoration.percentage == 1.0) {
+        bgRect = rect;
+      } else {
+        bgRect =
+            offset &
+            Size(
+              configuration.size!.width * (_decoration.percentage),
+              configuration.size!.height,
+            );
+      }
+      _paintBackgroundColor(canvas, bgRect, textDirection);
+    }
     _decoration.border.paint(
       canvas,
       rect,
       shape: .rectangle,
       borderRadius: _decoration.borderRadius.resolve(textDirection),
-      textDirection: textDirection,
+      textDirection: configuration.textDirection,
     );
   }
 

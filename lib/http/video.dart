@@ -9,6 +9,7 @@ import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
+import 'package:PiliPlus/models/common/ban_word_store.dart';
 import 'package:PiliPlus/models/common/video/video_type.dart';
 import 'package:PiliPlus/models/home/rcmd/result.dart';
 import 'package:PiliPlus/models/model_hot_video_item.dart';
@@ -35,9 +36,11 @@ import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/recommend_filter.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/subtitle_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
+import 'package:PiliPlus/utils/video_tag_filter.dart';
 import 'package:PiliPlus/utils/wbi_sign.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show compute;
@@ -45,8 +48,15 @@ import 'package:protobuf/protobuf.dart';
 
 /// view层根据 status 判断渲染逻辑
 abstract final class VideoHttp {
-  static RegExp zoneRegExp = RegExp(Pref.banWordForZone, caseSensitive: false);
+  static RegExp zoneRegExp = BanWordStore.load(
+    SettingBoxKey.banWordForZone,
+  ).buildRegExp();
   static bool enableFilter = zoneRegExp.pattern.isNotEmpty;
+
+  /// 「分区关键词」是否也按视频的完整标签匹配（App 推荐）。
+  /// 默认开启：接口只下发一个主标签，不开的话像「凡人修仙传」这种
+  /// 挂在视频第 2 位的标签永远拦不住。设置页可关。
+  static bool tagFilter = Pref.filterRcmdByVideoTag;
 
   // 首页推荐视频
   //
@@ -94,6 +104,8 @@ abstract final class VideoHttp {
       for (final i in res.data['data']['item']) {
         //过滤掉live与ad，以及拉黑用户
         if (_filterWebRcmd(i)) continue;
+        // 桌面版推荐此前完全没接「分区关键词」（App 推荐有，这里漏了）
+        if (_filterZone(i['tname'])) continue;
         final videoItem = RcmdVideoItemModel.fromJson(i);
         if (!RecommendFilter.filterWithExempt(videoItem)) {
           list.add(videoItem);
@@ -125,12 +137,14 @@ abstract final class VideoHttp {
         GlobalData().blackMids.contains(i['args']['up_id'])) {
       return true;
     }
-    if (enableFilter &&
-        i['args']?['tname'] != null &&
-        zoneRegExp.hasMatch(i['args']['tname'])) {
-      return true;
-    }
     return false;
+  }
+
+  /// 分区关键词过滤（App 推荐）。
+  /// [exempt] 为 true 时直接放行，用于「推荐中已关注 UP 的内容不被过滤」。
+  static bool _filterZone(dynamic tname, {bool exempt = false}) {
+    if (exempt || !enableFilter || tname == null) return false;
+    return zoneRegExp.hasMatch(tname);
   }
 
   // 添加额外的loginState变量模拟未登录状态
@@ -186,21 +200,53 @@ abstract final class VideoHttp {
       ),
     );
     if (res.data['code'] == 0) {
+      final items = res.data['data']['items'] as List;
       final list = <RcmdVideoItemAppModel>[];
-      for (final i in res.data['data']['items']) {
+      final pending = <RcmdVideoItemAppModel>[];
+      for (final i in items) {
         // 屏蔽推广和拉黑用户
         if (_filterAppRcmd(i)) continue;
         final videoItem = RcmdVideoItemAppModel.fromJson(i);
-        if (!RecommendFilter.filterWithExempt(videoItem)) {
+        // 分区过滤排在「已关注 UP 豁免」之后：开启豁免时，
+        // 已关注 UP 的视频不因所属分区命中而被丢弃
+        final exempt =
+            RecommendFilter.exemptFilterForFollowed && videoItem.isFollowed;
+        if (_filterZone(i['args']?['tname'], exempt: exempt)) {
+          continue;
+        }
+        // 已关注豁免：连标签都不查，直接放行（顺带省掉一次请求）
+        if (exempt) {
           list.add(videoItem);
+          continue;
+        }
+        if (RecommendFilter.filterAll(videoItem)) continue;
+        list.add(videoItem);
+        // 第二重匹配：分区关键词也按视频的完整标签判断。
+        // 只对走到这里的候选查（一页通常 5–10 条），全部并发。
+        if (enableFilter && tagFilter) {
+          pending.add(videoItem);
         }
       }
+      if (pending.isNotEmpty) {
+        final hits = await VideoTagFilter.matchAny(
+          pending.map((e) => e.bvid ?? ''),
+          zoneRegExp,
+        );
+        if (hits.isNotEmpty) {
+          list.removeWhere((e) => hits.contains(e.bvid));
+        }
+      }
+      // 整页都被过滤掉时直接返回空：让用户下拉刷新拿新一批，
+      // 不在这里自动再拉一格——page 在基类里无条件 +1，
+      // 内部多拉一次会和下一次翻页撞成重复条目。
       return Success(list);
     } else {
       return Error(res.data['message']);
     }
   }
 
+  /// 热门 / 分区榜的同步过滤：返回 true 表示保留。
+  /// 分区关键词这里只按二级分区名（tname）判断，标签级判断见 [_dropByTags]。
   static bool _filterHotAndRank(dynamic i) {
     if (GlobalData().blackMids.contains(i['owner']['mid'])) return false;
     if (RecommendFilter.filterTitle(i['title'])) return false;
@@ -213,6 +259,29 @@ abstract final class VideoHttp {
     return true;
   }
 
+  /// 热门 / 分区榜的第二重匹配：按视频的全部标签再判一次分区关键词。
+  ///
+  /// 这两个接口的 `tname` 只是**二级分区名**（影视杂谈 / 同人·手书 / 特摄…），
+  /// 实测热门 20 条、动画分区 94 条都没有 tags 字段，所以「原神」「凡人修仙传」
+  /// 这类作品/题材词在 tname 上必然漏。这里只对已通过同步规则的候选另查标签，
+  /// 并发 8 分批；查询失败由 VideoTagFilter 内部按「放行」处理，不会卡住列表。
+  static Future<void> _dropByTags(
+    List<HotVideoItemModel> list,
+    List<String> pending,
+  ) async {
+    if (pending.isEmpty) return;
+    final hits = await VideoTagFilter.matchAny(
+      pending,
+      zoneRegExp,
+      maxConcurrency: 8,
+    );
+    if (hits.isEmpty) return;
+    list.removeWhere((e) {
+      final bvid = e.bvid;
+      return bvid != null && hits.contains(bvid);
+    });
+  }
+
   // 最热视频
   static Future<LoadingState<List<HotVideoItemModel>>> hotVideoList({
     required int pn,
@@ -223,12 +292,21 @@ abstract final class VideoHttp {
       queryParameters: {'pn': pn, 'ps': ps},
     );
     if (res.data['code'] == 0) {
-      return Success(
-        (res.data['data']['list'] as List)
-            .where(_filterHotAndRank)
-            .map((e) => HotVideoItemModel.fromJson(e))
-            .toList(),
-      );
+      final list = <HotVideoItemModel>[];
+      final pending = <String>[];
+      for (final i in res.data['data']['list'] as List) {
+        if (!_filterHotAndRank(i)) continue;
+        final videoItem = HotVideoItemModel.fromJson(i);
+        list.add(videoItem);
+        if (enableFilter && tagFilter) {
+          final bvid = videoItem.bvid;
+          if (bvid != null && bvid.isNotEmpty) pending.add(bvid);
+        }
+      }
+      // 热门一页 20 条，全量参与标签匹配。整页被滤空时不在这里补拉下一页
+      // （page 会无条件 +1，补拉会和下一次翻页撞成重复条目），与推荐流一致。
+      await _dropByTags(list, pending);
+      return Success(list);
     } else {
       return Error(res.data['message']);
     }
@@ -248,6 +326,11 @@ abstract final class VideoHttp {
     String? language,
     bool voiceBalance = false,
     bool fallback = false,
+    // 2.2.1.43: 默认 4048(DASH)。小窗播放传 1 走 durl 单文件（音视频合一）
+    int fnval = 4048,
+    // 2.2.1.44: 只有 platform=html5 才给可直连的 durl（实测 pc 默认全给 PCDN，
+    // 404 且无 backupUrl）。小窗播放必须带 html5，普通播放页不传。
+    String? platform,
   }) async {
     final dmImgStr = Utils.base64EncodeRandomString(16, 64);
     final dmCoverImgStr = Utils.base64EncodeRandomString(32, 128);
@@ -259,9 +342,10 @@ abstract final class VideoHttp {
       'cid': cid,
       'qn': qn,
       // 获取所有格式的视频
-      'fnval': 4048,
+      'fnval': fnval,
       'fourk': 1,
       'fnver': 0,
+      'platform': ?platform,
       'voice_balance': voiceBalance ? 1 : 0,
       'gaia_source': 'pre-load',
       'isGaiaAvoided': true,
@@ -318,6 +402,8 @@ abstract final class VideoHttp {
                 videoType: videoType,
                 language: language,
                 voiceBalance: voiceBalance,
+                fnval: fnval,
+                platform: platform,
                 fallback: true,
               );
             } else {
@@ -354,6 +440,8 @@ abstract final class VideoHttp {
           videoType: .pgc,
           language: language,
           voiceBalance: voiceBalance,
+          fnval: fnval,
+          platform: platform,
           fallback: fallback,
         );
       }
@@ -876,7 +964,13 @@ abstract final class VideoHttp {
     }
   }
 
-  static Future<LoadingState<AiConclusionData>> aiConclusion({
+  /// AI 总结原始返回（不做 code 判断，交给调用方决定官方/本地兜底）。
+  ///
+  /// 2.2.1.48：补视频页 Referer（实测无 Referer 成功率更低），
+  /// 并把 `data.code != 0` 时的 `model_result` 一并交给调用方，
+  /// 因为部分 `-1` 的视频里 `model_result.subtitle` 仍带完整分段时间戳，
+  /// 可以直接当本地模型的输入，省掉一次字幕请求。
+  static Future<Map<String, dynamic>?> aiConclusionRaw({
     required String bvid,
     required int cid,
     int? upMid,
@@ -886,18 +980,33 @@ abstract final class VideoHttp {
       'cid': cid,
       'up_mid': ?upMid,
     });
-    final res = await Request().get(Api.aiConclusion, queryParameters: params);
-    final int? code = res.data['code'];
-    if (code == 0) {
-      final int? dataCode = res.data['data']?['code'];
-      if (dataCode == 0) {
-        return Success(AiConclusionData.fromJson(res.data['data']));
-      } else {
-        return Error(null, code: dataCode);
+    try {
+      final res = await Request().get(
+        Api.aiConclusion,
+        queryParameters: params,
+        options: Options(
+          headers: {'Referer': 'https://www.bilibili.com/video/$bvid/'},
+        ),
+      );
+      if (res.data['code'] == 0 && res.data['data'] is Map) {
+        return Map<String, dynamic>.from(res.data['data'] as Map);
       }
-    } else {
-      return Error(res.data['message']);
+    } catch (_) {}
+    return null;
+  }
+
+  static Future<LoadingState<AiConclusionData>> aiConclusion({
+    required String bvid,
+    required int cid,
+    int? upMid,
+  }) async {
+    final data = await aiConclusionRaw(bvid: bvid, cid: cid, upMid: upMid);
+    if (data == null) return const Error('请求失败');
+    final int? dataCode = data['code'];
+    if (dataCode == 0) {
+      return Success(AiConclusionData.fromJson(data));
     }
+    return Error(null, code: dataCode);
   }
 
   static Future<LoadingState<PlayInfoData>> playInfo({
@@ -943,7 +1052,7 @@ abstract final class VideoHttp {
     return null;
   }
 
-  // 视频排行
+  // 视频排行（首页「分区」tab 的每个一级分区）
   static Future<LoadingState<List<HotVideoItemModel>>> getRankVideoList(
     int rid,
   ) async {
@@ -952,12 +1061,21 @@ abstract final class VideoHttp {
       queryParameters: await WbiSign.makSign({'rid': rid, 'type': 'all'}),
     );
     if (res.data['code'] == 0) {
-      return Success(
-        (res.data['data']['list'] as List)
-            .where(_filterHotAndRank)
-            .map((e) => HotVideoItemModel.fromJson(e))
-            .toList(),
-      );
+      final list = <HotVideoItemModel>[];
+      final pending = <String>[];
+      for (final i in res.data['data']['list'] as List) {
+        if (!_filterHotAndRank(i)) continue;
+        final videoItem = HotVideoItemModel.fromJson(i);
+        list.add(videoItem);
+        if (enableFilter && tagFilter) {
+          final bvid = videoItem.bvid;
+          if (bvid != null && bvid.isNotEmpty) pending.add(bvid);
+        }
+      }
+      // 分区榜一次下发整榜（实测动画分区 94 条），全量参与标签匹配；
+      // 并发 8 分批，实测单条 55–66 ms，整榜约 0.6–0.9 s，二次进入全走缓存。
+      await _dropByTags(list, pending);
+      return Success(list);
     } else {
       return Error(res.data['message']);
     }

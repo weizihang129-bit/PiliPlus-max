@@ -10,7 +10,6 @@ import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show platformAlwaysClampingPhysics;
-import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/grpc/bilibili/im/type.pb.dart' show Msg;
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/msg.dart';
@@ -54,6 +53,7 @@ class _WhisperDetailPageState
 
   @override
   Widget build(BuildContext context) {
+    final padding = MediaQuery.viewPaddingOf(context);
     late final containerColor = ElevationOverlay.colorWithOverlay(
       theme.colorScheme.surface,
       theme.hoverColor,
@@ -121,7 +121,8 @@ class _WhisperDetailPageState
           const SizedBox(width: 5),
         ],
       ),
-      body: ViewSafeArea.horizontal(
+      body: Padding(
+        padding: EdgeInsets.only(left: padding.left, right: padding.right),
         child: Column(
           children: [
             Expanded(
@@ -143,7 +144,7 @@ class _WhisperDetailPageState
                 child: buildPanelContainer(containerColor),
               ),
             ] else
-              const ViewSafeArea.bottom(),
+              SizedBox(height: padding.bottom),
           ],
         ),
       ),

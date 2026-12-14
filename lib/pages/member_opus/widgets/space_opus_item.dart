@@ -28,12 +28,13 @@ class SpaceOpusItem extends StatelessWidget {
             if (hasPic)
               Stack(
                 children: [
-                  AspectRatio(
-                    aspectRatio: item.cover!.ratio,
-                    child: NetworkImgLayer.adaptive(
-                      quality: 60,
+                  LayoutBuilder(
+                    builder: (context, constraints) => NetworkImgLayer(
+                      width: constraints.maxWidth,
+                      height: constraints.maxWidth * item.cover!.ratio,
                       src: item.cover!.url,
                       borderRadius: const .vertical(top: .circular(6)),
+                      quality: 60,
                       alignment: item.cover!.ratio >= Style.imgMaxRatio
                           ? .topCenter
                           : .center,

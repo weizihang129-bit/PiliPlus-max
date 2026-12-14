@@ -16,7 +16,7 @@ Future<Directory> _cacheDirectoryProvider() async {
     );
   }
   if (PlatformUtils.isDesktop) {
-    return Directory(path.join(tmpDirPath, Constants.appName));
+    return Directory(path.join(tmpDirPath, Constants.appId));
   }
   return Directory(tmpDirPath);
 }

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/custom_arc.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,14 +28,12 @@ class LoadingWidget extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           //loading animation
-          SizedBox.square(
-            dimension: 40,
-            child: Obx(
-              () => CircularProgressIndicator(
-                color: onSurfaceVariant,
-                strokeWidth: 3,
-                value: progress.value,
-              ),
+          Obx(
+            () => Arc(
+              size: 40,
+              color: onSurfaceVariant,
+              strokeWidth: 3,
+              progress: progress.value,
             ),
           ),
           //msg

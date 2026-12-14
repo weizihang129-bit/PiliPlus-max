@@ -4,7 +4,6 @@ import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
-import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/live/live_search_type.dart';
 import 'package:PiliPlus/pages/live_search/child/controller.dart';
@@ -43,10 +42,13 @@ class _LiveSearchChildPageState extends State<LiveSearchChildPage>
         controller: _controller.scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          ViewSliverSafeArea.bottom(
-            minTop: padding,
-            minLeft: padding,
-            minRight: padding,
+          SliverPadding(
+            padding: EdgeInsets.only(
+              top: padding,
+              left: padding,
+              right: padding,
+              bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
+            ),
             sliver: Obx(() => _buildBody(_controller.loadingState.value)),
           ),
         ],

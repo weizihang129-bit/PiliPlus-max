@@ -1,6 +1,5 @@
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
-import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show SearchItem;
 import 'package:PiliPlus/http/loading_state.dart';
@@ -38,8 +37,11 @@ class _ReplySearchChildPageState extends State<ReplySearchChildPage>
         controller: _controller.scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          ViewSliverSafeArea.bottom(
-            minTop: 7,
+          SliverPadding(
+            padding: EdgeInsets.only(
+              top: 7,
+              bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
+            ),
             sliver: Obx(() => _buildBody(_controller.loadingState.value)),
           ),
         ],

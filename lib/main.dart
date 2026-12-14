@@ -1,3 +1,4 @@
+import 'dart:ffi' as ffi;
 import 'dart:io';
 
 import 'package:PiliPlus/build_config.dart';
@@ -9,6 +10,8 @@ import 'package:PiliPlus/common/widgets/scale_app.dart';
 import 'package:PiliPlus/common/widgets/scroll_behavior.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/models/common/theme/theme_color_type.dart';
+import 'package:PiliPlus/plugin/mini_player/view.dart';
+import 'package:PiliPlus/plugin/mini_window/bootstrap.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/router/app_pages.dart';
 import 'package:PiliPlus/services/account_service.dart';
@@ -22,7 +25,6 @@ import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:PiliPlus/utils/extension/core_palettes_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/font_utils.dart';
-import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/ios/pip_helper.dart';
 import 'package:PiliPlus/utils/json_file_handler.dart';
 import 'package:PiliPlus/utils/max_screen_size.dart';
@@ -37,6 +39,7 @@ import 'package:PiliPlus/utils/utils.dart';
 import 'package:catcher_2/catcher_2.dart';
 import 'package:collection/collection.dart';
 import 'package:dynamic_color/dynamic_color.dart' show DynamicColorPlugin;
+import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
@@ -89,6 +92,24 @@ Future<void> _initTmpPath() async {
 }
 
 Future<void> _initAppPath() async {
+  // 改名为 PiliPlus max 后 VERSIONINFO 的 ProductName 变了，
+  // path_provider 会据此拼出新的数据目录；这里固定沿用改名前的路径，
+  // 保证升级后登录态和本地设置都还在。
+  if (Platform.isWindows) {
+    try {
+      final appData = Platform.environment['APPDATA'];
+      if (appData != null && appData.isNotEmpty) {
+        final dir = Directory('$appData\\PiliPlusBuild\\piliplus');
+        if (!dir.existsSync()) dir.createSync(recursive: true);
+        appSupportDirPath = dir.path;
+        return;
+      }
+    } catch (e) {
+      // 漫游目录只读、企业策略限制等场景：回落系统默认目录，
+      // 宁可让用户重新登录，也不能启动即崩。
+      if (kDebugMode) debugPrint('固定数据目录不可用，回落默认目录: $e');
+    }
+  }
   appSupportDirPath = (await getApplicationSupportDirectory()).path;
 }
 
@@ -99,8 +120,16 @@ void main() async {
   try {
     await GStorage.init();
   } catch (e) {
-    await Utils.copyText(e.toString(), needToast: false);
     if (kDebugMode) debugPrint('GStorage init error: $e');
+    // 复制失败也不能挡住提示框，最多等 2 秒
+    await Utils.copyText(
+      e.toString(),
+      needToast: false,
+    ).timeout(const Duration(seconds: 2), onTimeout: () {});
+    if (Platform.isWindows) {
+      // 此时 Flutter 界面未必能起来，所以改用 Win32 原生对话框
+      _showStartupError(e.toString());
+    }
     DeviceUtils.exitApp();
   }
   ScaledWidgetsFlutterBinding.instance.scaleFactor = Pref.uiScale;
@@ -118,7 +147,7 @@ void main() async {
   if (PlatformUtils.isMobile) {
     if (Platform.isAndroid) MaxScreenSize.init();
     await Future.wait([
-      if (GlobalData().horizontalScreen) ?fullMode() else ?portraitUpMode(),
+      if (Pref.horizontalScreen) ?fullMode() else ?portraitUpMode(),
       setupServiceLocator(),
       if (Platform.isIOS) IOSPipHelper.init(),
     ]);
@@ -215,8 +244,8 @@ void main() async {
       if (useContentUnderTitleBar) window.setContentUnderTitleBar(true);
       if (Pref.isWindowMaximized) window.maximize();
       void show([_]) => window
-        ..show()
-        ..focus();
+        ..focus()
+        ..show();
       switch (WidgetsBinding.instance.schedulerPhase) {
         case .idle || .postFrameCallbacks:
           WidgetsBinding.instance.scheduleFrameCallback(show);
@@ -350,13 +379,22 @@ class MyApp extends StatelessWidget {
         child: child!,
       );
     }
+    final content = MiniWindowBootstrap(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          child,
+          const MiniPlayerHost(),
+        ],
+      ),
+    );
     if (PlatformUtils.isDesktop) {
       return BackDetector(
         onBack: _onBack,
-        child: child,
+        child: content,
       );
     }
-    return child;
+    return content;
   }
 
   /// from [DynamicColorBuilderState.initPlatformState]
@@ -419,5 +457,38 @@ class _CustomHttpOverrides extends HttpOverrides {
       client.badCertificateCallback = (cert, host, port) => true;
     }
     return client;
+  }
+}
+
+/// 启动阶段本地数据（Hive）初始化失败时的兜底提示。
+/// 最常见的原因是另一个 PiliPlus 实例仍在后台运行，独占了 hive 目录下的锁文件。
+/// 此时 Flutter 界面不一定起得来，所以直接弹 Win32 原生对话框。
+void _showStartupError(String detail) {
+  try {
+    const hint =
+        '本地数据文件夹被另一个 PiliPlus 占用，通常是旧版本还留在后台或系统托盘里没有退出。\n\n'
+        '请先在任务栏、系统托盘里把旧版本完全退出，再重新打开本程序。';
+    final msgBox = ffi.DynamicLibrary.open('user32.dll').lookupFunction<
+        ffi.Int32 Function(
+          ffi.IntPtr,
+          ffi.Pointer<Utf16>,
+          ffi.Pointer<Utf16>,
+          ffi.Uint32,
+        ),
+        int Function(
+          int,
+          ffi.Pointer<Utf16>,
+          ffi.Pointer<Utf16>,
+          int,
+        )>('MessageBoxW');
+    final text = '$hint\n\n$detail'.toNativeUtf16();
+    final title = 'PiliPlus 启动失败'.toNativeUtf16();
+    // MB_OK | MB_ICONWARNING | MB_TOPMOST
+    msgBox(0, text, title, 0x00000000 | 0x00000030 | 0x00040000);
+    calloc
+      ..free(text)
+      ..free(title);
+  } catch (_) {
+    // 提示失败也不能阻塞退出
   }
 }

@@ -27,9 +27,36 @@ import 'package:PiliPlus/models_new/dynamic/dyn_topic_top/top_details.dart';
 import 'package:PiliPlus/models_new/dynamic/dyn_topic_top/topic_item.dart';
 import 'package:PiliPlus/models_new/followee_votes/vote.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/parse_int.dart';
+import 'package:PiliPlus/utils/up_unread.dart';
 import 'package:PiliPlus/utils/utils.dart';
+import 'package:PiliPlus/utils/video_unread.dart';
 import 'package:PiliPlus/utils/wbi_sign.dart';
 import 'package:dio/dio.dart';
+
+/// 一次「未读视频」统计的结果。
+///
+/// 除了总数，还带够画头像所需的全部信息：[byMid] 是每位 UP 还有几条未读，
+/// [newestByMid] 是他最新那条未读视频的动态 id（点掉头像时用来记「读到哪儿」），
+/// [authors] 是昵称与头像——有些博主刚发片但不在服务端返回的关注 UP 栏名单里，
+/// 客户端要靠这三样把他补到左栏最前面，否则底栏有数字却没有任何头像能亮。
+class UnreadVideoStat {
+  const UnreadVideoStat({
+    required this.count,
+    required this.byMid,
+    required this.newestByMid,
+    required this.authors,
+    required this.dynIds,
+    required this.orphan,
+  });
+
+  final int count;
+  final Map<int, int> byMid;
+  final Map<int, String> newestByMid;
+  final Map<int, ({String name, String face})> authors;
+  final Set<String> dynIds;
+  final int orphan;
+}
 
 abstract final class DynamicsHttp {
   @pragma('vm:notify-debugger-on-exception')
@@ -38,6 +65,7 @@ abstract final class DynamicsHttp {
     String? offset,
     Set<int>? tempBannedList,
     DynamicsTabType type = .all,
+    int depth = 0,
   }) async {
     Map<String, dynamic> data = {
       if (type == .up) 'host_mid': hostMid else 'type': type.name,
@@ -53,12 +81,222 @@ abstract final class DynamicsHttp {
           type: type,
           tempBannedList: tempBannedList,
         );
-        if (data.loadNext == true) {
+        // 空页自动续拉，最多 5 层：防止服务端 has_more 恒真、回空数组时无限递归
+        if (data.loadNext == true && depth < 5) {
           return await followDynamic(
             type: type,
             offset: data.offset,
             hostMid: hostMid,
             tempBannedList: tempBannedList,
+            depth: depth + 1,
+          );
+        }
+        return Success(data);
+      } catch (e, s) {
+        return Error('$e\n\n$s');
+      }
+    } else {
+      return Error(code == 4101132 ? '没有数据' : res.data['message']);
+    }
+  }
+
+  /// 只算「未读视频动态」的条数，给底栏「动态」徽标用。
+  ///
+  /// 从关注流第一页按 offset 往上翻，一直数到「整页都旧于本地基准
+  /// [VideoUnread.lastSeen]」或没有更多为止，所以新视频超过一页时
+  /// 数字也不会停在单页条数（原来只拉一页，最多算到 20 上下）。
+  ///
+  /// 统计按 UP 分桶：[byMid] 是「每个 UP 还有几条没看过」，底栏数字 = 各桶
+  /// 之和再加 [orphan]（mid 解析不出来、无法归属的条数）。点掉某个 UP 的头像
+  /// 后调用方直接删掉那一桶，底栏数字就会精确减去该 UP 的条数；同时用
+  /// [UpUnread] 过滤整桶——已经点开看过的 UP 不再计入，避免重算时又复活。
+  ///
+  /// 不解析整页（省掉卡片反序列化），只比较类型与 ID。
+  /// 返回 null 表示「算不出来」（没有基准 / 第一页就失败），调用方应保持原值。
+  /// [allowedMids] 非空时启用「只算这些 UP」模式（关注栏这批 + 特别关注）：
+  /// 名单外的 UP 整桶丢弃，解析不出 mid 的条数也一并剔除——否则会出现
+  /// 「底栏有数字、左栏没有任何头像能亮」。传 null 表示不限制（沿用全量）。
+  @pragma('vm:notify-debugger-on-exception')
+  static Future<UnreadVideoStat?> unreadVideoCount({
+    Set<int>? allowedMids,
+  }) async {
+    final last = VideoUnread.lastSeen;
+    // last 为 null 表示从没记录过「看到哪儿」（首次使用 / 清过数据）。
+    // 此时不能当成「全都看过了」直接返回空——那会让底栏没有数字、
+    // 头像也永远不亮。改为「看到的这一页都算未读」，只翻一页免得离谱。
+
+    // 正常 1 页就够；真有大量未读时才多翻，上限防止异常接口拖住
+    final maxPages = last == null ? 1 : 10;
+    // mid ⇒ 这个 UP 名下所有未读视频的动态 id
+    final idsByMid = <int, List<String>>{};
+    // mid ⇒ 昵称与头像，供 UP 栏补漏（名单里没有他时也要能画出来）
+    final authors = <int, ({String name, String face})>{};
+    // 解析不出 mid 的未读视频（极罕见），只能计数、无法归属到头像
+    final orphanIds = <String>[];
+    String? offset;
+
+    // 收口：按 UP 整桶过滤后汇总。每次退出路径都走这里，保证口径一致
+    UnreadVideoStat done() {
+      final byMid = <int, int>{};
+      final newestByMid = <int, String>{};
+      final keptAuthors = <int, ({String name, String face})>{};
+      final dynIds = <String>{};
+      for (final e in idsByMid.entries) {
+        final ids = e.value;
+        String? newest;
+        for (final id in ids) {
+          if (newest == null || VideoUnread.isNewer(id, newest)) newest = id;
+        }
+        if (newest == null) continue;
+        // 这个 UP 已经点开看过（本地已读基准不比它最新视频旧）⇒ 整桶都不算，
+        // 否则「点掉一个头像」之后周期重算又会把它算回来
+        if (!UpUnread.isUnread(e.key, newest)) continue;
+        // 名单外的 UP 整桶丢弃。过滤放在这张同源表上，底栏数字、头像红点、
+        // 左栏补漏三者才会同时一致地收窄
+        if (allowedMids != null && !allowedMids.contains(e.key)) continue;
+        byMid[e.key] = ids.length;
+        newestByMid[e.key] = newest;
+        final a = authors[e.key];
+        if (a != null && (a.name.isNotEmpty || a.face.isNotEmpty)) {
+          keptAuthors[e.key] = a;
+        }
+        dynIds.addAll(ids);
+      }
+      // 过滤模式下 orphan（解析不出 mid）无法归属任何头像，留在数字里会造成
+      // 「底栏有数、左栏无点」，所以不计入；不限制时照旧计入
+      var count = 0;
+      if (allowedMids == null) {
+        dynIds.addAll(orphanIds);
+        count = orphanIds.length;
+      }
+      for (final v in byMid.values) {
+        count += v;
+      }
+      return UnreadVideoStat(
+        count: count,
+        byMid: byMid,
+        newestByMid: newestByMid,
+        authors: keptAuthors,
+        dynIds: dynIds,
+        orphan: orphanIds.length,
+      );
+    }
+
+    for (var page = 0; page < maxPages; page++) {
+      final Map data;
+      try {
+        final res = await Request()
+            .get(
+              Api.followDynamic,
+              queryParameters: {
+                'type': DynamicsTabType.video.name,
+                'features': Constants.dynFeatures,
+                'offset': ?offset,
+              },
+            )
+            .timeout(const Duration(seconds: 8));
+        if (res.data['code'] != 0) {
+          return page == 0 ? null : done();
+        }
+        final body = res.data['data'];
+        if (body is! Map) {
+          return page == 0 ? null : done();
+        }
+        data = body;
+      } catch (_) {
+        // 已经数到的部分仍然有效；只有第一页就失败才算「算不出来」
+        return page == 0 ? null : done();
+      }
+
+      final items = data['items'];
+      if (items is! List || items.isEmpty) {
+        return done();
+      }
+
+      // items 按时间由新到旧；记下本页最旧一条的 id，用它判断还要不要翻页
+      String? oldest;
+      for (final e in items) {
+        if (e is! Map) continue;
+        final id = e['id_str']?.toString();
+        if (id == null || id.isEmpty) continue;
+        oldest = id; // 循环结束即最后一条（最旧）
+        if (!VideoUnread.isAvType(e['type'])) continue;
+        if (last != null && !VideoUnread.isNewer(id, last)) continue;
+        // 同一条视频的 UP：modules.module_author.mid
+        // 服务端可能把 mid 下发成字符串，必须用 safeToInt 兼容，
+        // 直接 as num 会得到 null，导致「有数字但没一个红点」
+        int? mid;
+        var name = '';
+        var face = '';
+        final modules = e['modules'];
+        if (modules is Map) {
+          final author = modules['module_author'];
+          if (author is Map) {
+            mid = safeToInt(author['mid']);
+            name = author['name']?.toString() ?? '';
+            face = author['face']?.toString() ?? '';
+          }
+        }
+        if (mid == null) {
+          orphanIds.add(id);
+        } else {
+          (idsByMid[mid] ??= <String>[]).add(id);
+          authors[mid] ??= (name: name, face: face);
+        }
+      }
+
+      // 本页最旧一条都不比基准新 ⇒ 后面的页只会更旧，可以停了
+      if (last != null &&
+          (oldest == null || !VideoUnread.isNewer(oldest, last))) {
+        return done();
+      }
+      if (data['has_more'] == false) {
+        return done();
+      }
+
+      final next = data['offset']?.toString();
+      if (next == null || next.isEmpty || next == offset) {
+        return done();
+      }
+      offset = next;
+    }
+    return done();
+  }
+
+  /// 指定 UP 主的空间动态；[type] 传 [DynamicsTabType.video] 时服务端直接只返回视频，
+  /// 不会混入图文、转发、专栏（对比 [followDynamic] 的 host_mid，那个是客户端从动态流里筛，稀疏且会空页）。
+  @pragma('vm:notify-debugger-on-exception')
+  static Future<LoadingState<DynamicsDataModel>> spaceDynamic({
+    required int hostMid,
+    String? offset,
+    Set<int>? tempBannedList,
+    DynamicsTabType type = .video,
+    int depth = 0,
+  }) async {
+    final res = await Request().get(
+      Api.spaceDynamic,
+      queryParameters: {
+        'host_mid': hostMid,
+        'type': type.name,
+        'offset': ?offset,
+        'features': Constants.dynFeatures,
+      },
+    );
+    final code = res.data['code'];
+    if (code == 0) {
+      try {
+        DynamicsDataModel data = DynamicsDataModel.fromJson(
+          res.data['data'],
+          type: type,
+          tempBannedList: tempBannedList,
+        );
+        if (data.loadNext == true && depth < 5) {
+          return await spaceDynamic(
+            hostMid: hostMid,
+            offset: data.offset,
+            tempBannedList: tempBannedList,
+            type: type,
+            depth: depth + 1,
           );
         }
         return Success(data);
@@ -410,13 +648,11 @@ abstract final class DynamicsHttp {
     bool anonymous = false,
     int? dynamicId,
   }) async {
-    final main = Accounts.main;
-    if (!main.isLogin) return const Error('账号未登录');
-    final csrf = main.csrf;
+    final csrf = Accounts.main.csrf;
     final data = {
       'vote_id': voteId,
       'votes': votes,
-      'voter_uid': main.mid,
+      'voter_uid': Accounts.main.mid,
       'status': anonymous ? 1 : 0,
       'op_bit': 0,
       'dynamic_id': dynamicId ?? 0,

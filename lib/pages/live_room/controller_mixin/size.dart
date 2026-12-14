@@ -5,12 +5,12 @@ mixin _LiveSizeMixin on GetxController, _LiveDataMixin {
 
   void _onSizeChanged((int, int) value) {
     final isVertical = value.$2 > value.$1;
-    this.isVertical.value = isVertical;
+    isPortrait.value = isVertical;
     plPlayerController.isVertical = isVertical;
   }
 
   void _startSizeSub() {
-    if (isVertical.value) return;
+    if (isPortrait.value) return;
     _stopSizeSub();
     _sizeSub = plPlayerController.videoPlayerController?.stream.size.listen(
       _onSizeChanged,

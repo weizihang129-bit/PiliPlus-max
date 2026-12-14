@@ -53,21 +53,28 @@ class FavNoteItem extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (item.pic?.isNotEmpty == true)
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    NetworkImgLayer(
-                      width: 160,
-                      height: 100,
-                      src: item.pic,
-                    ),
-                    Positioned.fill(
-                      child: selectMask(
-                        colorScheme,
-                        item.checked,
-                      ),
-                    ),
-                  ],
+                AspectRatio(
+                  aspectRatio: Style.aspectRatio,
+                  child: LayoutBuilder(
+                    builder: (context, boxConstraints) {
+                      return Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          NetworkImgLayer(
+                            src: item.pic,
+                            width: boxConstraints.maxWidth,
+                            height: boxConstraints.maxHeight,
+                          ),
+                          Positioned.fill(
+                            child: selectMask(
+                              colorScheme,
+                              item.checked,
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
                 ),
               Expanded(
                 child: Column(

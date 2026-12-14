@@ -1,7 +1,6 @@
-import 'package:PiliPlus/common/widgets/icon/custom_icons.dart';
+import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamics_type.dart';
-import 'package:PiliPlus/models/dynamics/result.dart'
-    show DynamicsDataModel, ItemModulesModel;
+import 'package:PiliPlus/models/dynamics/result.dart' show ItemModulesModel;
 import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -27,19 +26,34 @@ List<SettingsModel> get dynSettings => [
     ),
   ),
   SwitchModel(
+    title: '动态红点只统计视频',
+    subtitle: '图文、转发、专栏不算进底栏数字',
+    leading: const Icon(Icons.videocam_outlined),
+    setKey: SettingBoxKey.dynamicVideoOnly,
+    defaultVal: true,
+    onChanged: (value) => Get.find<MainController>().dynamicVideoOnly = value,
+  ),
+  SwitchModel(
+    title: '动态红点只算关注栏UP与特别关注',
+    subtitle: '开启后底栏数字与头像红点只覆盖左栏这批 UP＋特别关注，且只统计视频；'
+        '关闭则所有有未读的关注 UP 都补到左栏',
+    leading: const Icon(Icons.filter_alt_outlined),
+    setKey: SettingBoxKey.dynamicsDotScopePoolOnly,
+    defaultVal: false,
+    onChanged: (value) => Get.find<MainController>().getUnreadDynamic(),
+  ),
+  SwitchModel(
     title: '显示动态警告/争议信息',
     leading: const Icon(Icons.warning_amber_rounded),
     setKey: SettingBoxKey.showDynDispute,
     defaultVal: false,
     onChanged: (val) => ItemModulesModel.showDynDispute = val,
   ),
-  getBanWordModel(
-    title: '动态关键词过滤',
-    key: SettingBoxKey.banWordForDyn,
-    onChanged: (value) {
-      DynamicsDataModel.banWordForDyn = value;
-      DynamicsDataModel.enableFilter = value.pattern.isNotEmpty;
-    },
+  NormalModel(
+    title: '屏蔽与过滤',
+    subtitle: '关键词、带货动态等已集中到「屏蔽设置」',
+    leading: const Icon(Icons.block),
+    onTap: (context, setState) => Get.toNamed('/settingBan'),
   ),
   const SwitchModel(
     title: '发布/转发动态反诈',
@@ -47,13 +61,6 @@ List<SettingsModel> get dynSettings => [
     leading: Icon(CustomIcons.shield_published),
     setKey: SettingBoxKey.enableCreateDynAntifraud,
     defaultVal: false,
-  ),
-  SwitchModel(
-    title: '屏蔽带货动态',
-    leading: const Icon(CustomIcons.shopping_bag_not_interested),
-    setKey: SettingBoxKey.antiGoodsDyn,
-    defaultVal: false,
-    onChanged: (value) => DynamicsDataModel.antiGoodsDyn = value,
   ),
   const SwitchModel(
     title: '动态/专栏详情页展示底部操作栏',

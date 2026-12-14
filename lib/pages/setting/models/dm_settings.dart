@@ -1,6 +1,6 @@
 import 'dart:math' show max;
 
-import 'package:PiliPlus/common/widgets/icon/custom_icons.dart';
+import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/filtering_text.dart';
@@ -52,7 +52,12 @@ List<SettingsModel> get dmSettings => [
     setKey: SettingBoxKey.mergeDanmaku,
     defaultVal: false,
   ),
-];
+  NormalModel(
+    title: '屏蔽与过滤',
+    subtitle: '弹幕屏蔽管理、沿用评论关键词已集中到「屏蔽设置」',
+    leading: const Icon(Icons.block),
+    onTap: (context, setState) => Get.toNamed('/settingBan'),
+  ),];
 
 void _showDmHeightDialog(BuildContext context, VoidCallback setState) {
   String danmakuLineHeight = Pref.danmakuLineHeight.toString();

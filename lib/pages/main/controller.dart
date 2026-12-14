@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/grpc/dyn.dart';
+import 'package:PiliPlus/http/dynamics.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/msg.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamic_badge_mode.dart';
@@ -36,13 +37,16 @@ class MainController extends GetxController
   RxBool? showBottomBar;
   late final bool hideBottomBar;
   late final barHideType = Pref.barHideType;
-  bool useBottomNav = false;
+  bool useBottomNav = true;
   late dynamic controller;
   final RxInt selectedIndex = 0.obs;
 
   final RxInt dynCount = 0.obs;
   late DynamicBadgeMode dynamicBadgeMode;
   late bool checkDynamic = Pref.checkDynamic;
+
+  /// 徽标只统计视频更新（图文 / 转发 / 专栏 / 直播都不计入）
+  late bool dynamicVideoOnly = Pref.dynamicVideoOnly;
   late int dynamicPeriod = Pref.dynamicPeriod * 60 * 1000;
   late int _lastCheckDynamicAt = 0;
   late bool hasDyn = false;
@@ -198,11 +202,79 @@ class MainController extends GetxController
     if (!accountService.isLogin.value || !hasDyn) {
       return;
     }
+    // 「只统计视频」时完全不看服务端的 dynRed。
+    // 那个值只是「有没有未读」的粗粒度标记（视频+图文+转发+专栏+直播），
+    // 而且偶发失败会返回 0——一返回 0 就把徽标清空，表现就是「切一下设置，
+    // 数字/红点全没了」。本地已读基准才是权威口径，直接按关注流算。
+    if (dynamicVideoOnly || Pref.dynamicsDotScopePoolOnly) {
+      _refreshVideoUnread();
+      return;
+    }
     DynGrpc.dynRed().then((res) {
-      if (res != null) {
-        setDynCount(res);
-      }
+      if (res == null) return;
+      if (res <= 0) res = 0;
+      setDynCount(res);
+      // 综合口径没有分桶表，UP 栏回退到旧的 has_update 判定
+      _setUnreadVideo(null, null, 0);
     });
+  }
+
+  /// 按关注流 + 本地已读基准算「还没刷新过的视频条数」。
+  Future<void> _refreshVideoUnread() async {
+    // 「只算关注栏这批 + 特别关注」模式下先算允许名单；null 表示不限制
+    // （开关关闭 / 池子还没就绪 / 未登录），此时行为与 2.2.1.44 一致
+    final allowed = await dynamicController.resolveAllowedMids();
+    final res2 = await DynamicsHttp.unreadVideoCount(allowedMids: allowed);
+    // 算不出来（还没进过动态页 / 第一页就请求失败）时保持原值，
+    // 不回退服务端那个「视频 + 图文 + 转发 + 专栏 + 直播」的合计数——
+    // 否则徽标会显示成「视频或动态的数量」，与「未读视频数」的口径不符
+    if (res2 == null) return;
+    setDynCount(res2.count);
+    // 同一次统计顺带得出的「每个 UP 几条未读」：左侧 UP 栏用它画头像圆点，
+    // 底栏数字就是这张表之和，所以「底栏几条」与「哪些 UP 亮」永远一致
+    _setUnreadVideo(
+      res2.byMid,
+      res2.dynIds,
+      res2.orphan,
+      newest: res2.newestByMid,
+      authors: res2.authors,
+    );
+  }
+
+  /// 关掉徽标（切到「隐藏」时立刻生效，不必等下一次周期检查）
+  void clearDynBadge() {
+    setDynCount(0);
+    _setUnreadVideo(const <int, int>{}, const <String>{}, 0);
+  }
+
+  void _setUnreadVideo(
+    Map<int, int>? byMid,
+    Set<String>? dynIds,
+    int orphan, {
+    Map<int, String>? newest,
+    Map<int, ({String name, String face})>? authors,
+  }) {
+    dynamicController.unreadVideoByMid.value = byMid;
+    dynamicController.unreadVideoDynIds.value = dynIds;
+    dynamicController.unreadVideoOrphan.value = orphan;
+    dynamicController.unreadVideoNewest.value = newest;
+    dynamicController.unreadVideoAuthors.value = authors;
+    dynamicController.unreadVideoVer.value++;
+  }
+
+  /// 底栏「动态」徽标要显示的数字。
+  ///
+  /// 有分桶表时用「各 UP 条数之和 + 无法归属的条数」——这样点掉某个 UP 的
+  /// 头像、表里删掉那一行，数字会立刻减去该 UP 的条数，不必等周期重算。
+  /// 表为 null（关了「只统计视频」/ 还没算出来）时退回 [dynCount]。
+  int get dynBadgeCount {
+    final byMid = dynamicController.unreadVideoByMid.value;
+    if (byMid == null) return dynCount.value;
+    var total = dynamicController.unreadVideoOrphan.value;
+    for (final v in byMid.values) {
+      total += v;
+    }
+    return total;
   }
 
   void setDynCount([int count = 0]) {
@@ -215,6 +287,13 @@ class MainController extends GetxController
         !accountService.isLogin.value ||
         dynamicBadgeMode == DynamicBadgeMode.hidden ||
         !checkDynamic) {
+      return;
+    }
+    // 正停在动态标签上时不要重算：进页面第一页已经推进了「已读到哪儿」，
+    // 重算会立刻把刚算出来的 UP 圆点集合清空，头像红点就白算了
+    if (navigationBars.isNotEmpty &&
+        selectedIndex.value < navigationBars.length &&
+        navigationBars[selectedIndex.value] == NavigationBarType.dynamics) {
       return;
     }
     int now = DateTime.now().millisecondsSinceEpoch;
@@ -279,7 +358,7 @@ class MainController extends GetxController
     } else {
       Get.to(
         const Material(
-          child: ViewSafeArea.horizontal(
+          child: ViewSafeArea(
             top: true,
             child: MinePage(showBackBtn: true),
           ),
@@ -292,12 +371,20 @@ class MainController extends GetxController
     feedBack();
 
     final currentNav = navigationBars[value];
+    final prevNav = navigationBars[selectedIndex.value];
     if (value != selectedIndex.value) {
       selectedIndex.value = value;
       if (mainTabBarView) {
         controller.animateTo(value);
       } else {
         controller.jumpToPage(value);
+      }
+      // 离开动态页：立刻按「看到哪儿了」的基准重算，不必等周期检查
+      // （进页面时徽标已被清零，不重算的话回到首页会一直显示 0）
+      if (prevNav == NavigationBarType.dynamics &&
+          currentNav != NavigationBarType.dynamics) {
+        _lastCheckDynamicAt = DateTime.now().millisecondsSinceEpoch;
+        getUnreadDynamic();
       }
       if (currentNav == NavigationBarType.home) {
         checkDefaultSearch();

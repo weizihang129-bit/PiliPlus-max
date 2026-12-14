@@ -56,7 +56,7 @@ class _MemberSearchPageState extends State<MemberSearchPage> {
           },
         ),
       ),
-      body: ViewSafeArea.horizontal(
+      body: ViewSafeArea(
         child: Stack(
           clipBehavior: Clip.none,
           children: [

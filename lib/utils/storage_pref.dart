@@ -56,8 +56,12 @@ abstract final class Pref {
   static UserInfoData? get userInfoCache =>
       GStorage.userInfo.get('userInfoCache');
 
-  static double get dynamicDetailRatioV2 =>
-      _setting.get(SettingBoxKey.dynamicDetailRatioV2, defaultValue: 0.6);
+  static List<double> get dynamicDetailRatio => List<double>.from(
+    _setting.get(
+      SettingBoxKey.dynamicDetailRatio,
+      defaultValue: const [60.0, 40.0],
+    ),
+  );
 
   static Set<int> get blackMids =>
       _localCache.get(LocalCacheKey.blackMids, defaultValue: <int>{});
@@ -69,6 +73,10 @@ abstract final class Pref {
     LocalCacheKey.danmakuFilterRules,
     defaultValue: RuleFilter.empty(),
   );
+
+  /// 评论关键词过滤是否同样作用于弹幕（仅本地，不写账号）
+  static bool get danmakuUseReplyWords =>
+      _setting.get(SettingBoxKey.danmakuUseReplyWords, defaultValue: true);
 
   static void setBlackMid(int mid) => _localCache.put(
     LocalCacheKey.blackMids,
@@ -287,6 +295,14 @@ abstract final class Pref {
 
   static String get banWordForZone =>
       _setting.get(SettingBoxKey.banWordForZone, defaultValue: '');
+
+  /// 分区关键词是否也按视频完整标签匹配（App 推荐）。默认开。
+  static bool get filterRcmdByVideoTag =>
+      _setting.get(SettingBoxKey.filterRcmdByVideoTag, defaultValue: true);
+
+  /// 「共N条回复」是否按屏蔽后的可见条数显示。默认开。
+  static bool get replyCountExact =>
+      _setting.get(SettingBoxKey.replyCountExact, defaultValue: true);
 
   static bool get appRcmd =>
       _setting.get(SettingBoxKey.appRcmd, defaultValue: true);
@@ -793,6 +809,9 @@ abstract final class Pref {
   static bool get autoPiP =>
       _setting.get(SettingBoxKey.autoPiP, defaultValue: false);
 
+  static bool get exitToMiniWindow =>
+      _setting.get(SettingBoxKey.exitToMiniWindow, defaultValue: false);
+
   static bool get enableSponsorBlock =>
       _setting.get(SettingBoxKey.enableSponsorBlock, defaultValue: false);
 
@@ -1108,6 +1127,10 @@ abstract final class Pref {
   static int? get blockReplyAtCount =>
       _setting.get(SettingBoxKey.blockReplyAtCount);
 
+  /// 评论等级屏蔽档位，0 为关闭
+  static int get replyShieldLevel =>
+      _setting.get(SettingBoxKey.replyShieldLevel, defaultValue: 0);
+
   static bool get filterIntro =>
       _setting.get(SettingBoxKey.filterIntro, defaultValue: false);
 
@@ -1122,4 +1145,61 @@ abstract final class Pref {
 
   static bool get autoWearMedal =>
       _setting.get(SettingBoxKey.autoWearMedal, defaultValue: false);
+
+  /// 动态徽标只统计视频更新
+  static bool get dynamicVideoOnly =>
+      _setting.get(SettingBoxKey.dynamicVideoOnly, defaultValue: true);
+
+  /// 是否启用本地 AI 总结（官方接口拿不到时，用字幕/音频自己生成）。
+  static bool get aiSummaryEnabled =>
+      _setting.get(SettingBoxKey.aiSummaryEnabled, defaultValue: false);
+
+  /// 本地 AI 总结的 OpenAI 兼容接口地址。
+  static String get aiSummaryBaseUrl =>
+      _setting.get(SettingBoxKey.aiSummaryBaseUrl, defaultValue: '');
+
+  /// 本地 AI 总结的 API Key（只存本机）。
+  static String get aiSummaryApiKey =>
+      _setting.get(SettingBoxKey.aiSummaryApiKey, defaultValue: '');
+
+  /// 摘要模型名。
+  static String get aiSummaryModel =>
+      _setting.get(SettingBoxKey.aiSummaryModel, defaultValue: '');
+
+  /// 语音转写模型名。
+  static String get aiSummaryAsrModel =>
+      _setting.get(SettingBoxKey.aiSummaryAsrModel, defaultValue: '');
+
+  /// 音频转写是否只在 Wi-Fi 下进行。
+  static bool get aiSummaryWifiOnly =>
+      _setting.get(SettingBoxKey.aiSummaryWifiOnly, defaultValue: true);
+
+  /// 动态红点只算「关注栏当前这批头像 + 特别关注」。
+  ///
+  /// false（默认）= 池外只要还有未读视频，就补到左栏最前面（沿用 2.2.1.44 行为）；
+  /// true = 只用服务端 up_list 给的这批 UP 加特别关注，池外非特别关注的人
+  /// 即使发了视频也不计入底栏数字、不亮头像红点。
+  static bool get dynamicsDotScopePoolOnly =>
+      _setting.get(SettingBoxKey.dynamicsDotScopePoolOnly, defaultValue: false);
+
+  /// 关注栏当前这批头像的 mid（落盘兜底）。
+  ///
+  /// 「只算池内」模式需要知道服务端这批给了谁；冷启动还没进过动态页时
+  /// 靠这里恢复上次的名单，避免退化成全量统计。
+  static Set<int> get dynamicsUpPoolMids {
+    final raw =
+        _setting.get(SettingBoxKey.dynamicsUpPoolMids, defaultValue: '');
+    if (raw is! String || raw.isEmpty) return <int>{};
+    return raw
+        .split(',')
+        .map(int.tryParse)
+        .whereType<int>()
+        .where((e) => e > 0)
+        .toSet();
+  }
+
+  static void saveDynamicsUpPoolMids(Set<int> mids) {
+    if (mids.isEmpty) return;
+    _setting.put(SettingBoxKey.dynamicsUpPoolMids, mids.join(','));
+  }
 }

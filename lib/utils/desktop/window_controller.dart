@@ -7,7 +7,8 @@ import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
-import 'package:nativeapi/nativeapi.dart';
+import 'package:nativeapi/nativeapi.dart' as nativeapi;
+import 'package:window_manager/window_manager.dart';
 
 class WindowController {
   WindowController._();
@@ -15,8 +16,8 @@ class WindowController {
   static final WindowController _instance = WindowController._();
 
   int? _windowId;
-  Window? _window;
-  Window? get window => _window;
+  nativeapi.Window? _window;
+  nativeapi.Window? get window => _window;
 
   double? _opacity;
 
@@ -90,11 +91,10 @@ class WindowController {
         break;
       case WindowOcclusionChangedEvent():
         break;
-      case WindowDockedEvent():
+      case nativeapi.WindowDockedEvent():
         break;
-      case WindowUndockedEvent():
+      case nativeapi.WindowUndockedEvent():
         break;
-      case WindowScaleFactorChangedEvent():
     }
   }
 
@@ -162,8 +162,8 @@ class WindowController {
 
   void show() {
     _window
-      ?..show()
-      ..focus();
+      ?..focus()
+      ..show();
     _playIfNeeded();
   }
 

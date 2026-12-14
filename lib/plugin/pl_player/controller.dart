@@ -16,6 +16,7 @@ import 'package:PiliPlus/models/common/video/video_type.dart';
 import 'package:PiliPlus/models/user/danmaku_rule.dart';
 import 'package:PiliPlus/models/video/play/url.dart';
 import 'package:PiliPlus/models_new/video/video_shot/data.dart';
+import 'package:PiliPlus/models/common/ban_word_store.dart';
 import 'package:PiliPlus/pages/danmaku/danmaku_model.dart';
 import 'package:PiliPlus/pages/sponsor_block/block_mixin.dart';
 import 'package:PiliPlus/plugin/pl_player/models/data_source.dart';
@@ -29,7 +30,6 @@ import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
-import 'package:PiliPlus/plugin/pl_player/widgets/screenshot_layout.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
@@ -42,7 +42,6 @@ import 'package:PiliPlus/utils/extension/box_ext.dart';
 import 'package:PiliPlus/utils/extension/native_geometry_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
-import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/ios/pip_helper.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -279,7 +278,6 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     if (window == null) return;
 
     isDesktopPip = false;
-    isFullScreen.value = false;
     if (showWindowTitleBar) window.titleBarStyle = .normal;
     window
       ..minimumSize = DeviceUtils.desktopMinSize
@@ -295,7 +293,6 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     if (isFullScreen.value) return;
 
     isDesktopPip = true;
-    isFullScreen.value = true;
 
     _lastWindowBounds = window.bounds;
 
@@ -413,7 +410,27 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   // 弹幕相关配置
   late final enableTapDm = PlatformUtils.isMobile && Pref.enableTapDm;
-  late RuleFilter filters = Pref.danmakuFilterRule;
+  late RuleFilter filters = buildRuleFilter();
+
+  /// 本地过滤规则 = 账号屏蔽规则缓存 +（可选）评论关键词词表
+  ///
+  /// 构造新实例而不是改写缓存对象：评论词被删除后能立即失效。
+  /// 公开为 `buildRuleFilter()`，供设置页在开关变更时对当前播放器重新求值。
+  static RuleFilter buildRuleFilter() {
+    final base = Pref.danmakuFilterRule;
+    if (!Pref.danmakuUseReplyWords) return base;
+    final words = BanWordStore.load(SettingBoxKey.banWordForReply).plain;
+    if (words.isEmpty) return base;
+    return RuleFilter(
+      <String>{
+        ...base.dmFilterString,
+        ...words,
+      }.toList(),
+      base.dmRegExp,
+      base.dmUid,
+    );
+  }
+
   // 关联弹幕控制器
   DanmakuController<DanmakuExtra>? danmakuController;
   bool showDanmaku = true;
@@ -668,7 +685,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       enableHeart = false;
     }
 
-    if (Platform.isAndroid && autoPiP) {
+    // 2.2.1.42：退出时选「小窗播放」后不再走系统自动画中画
+    if (Platform.isAndroid && autoPiP && !Pref.exitToMiniWindow) {
       if (DeviceUtils.sdkInt < 31) {
         final func = Runnable.implement($Runnable(run: _onUserLeaveHint));
         AndroidHelper$ToDart.onUserLeaveHint = func;
@@ -682,9 +700,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }
 
   void _onUserLeaveHint() {
-    if (playerStatus.isPlaying && _isCurrVideoPage) {
-      enterPip();
-    }
+    if (!playerStatus.isPlaying || !_isCurrVideoPage) return;
+    // 退出选小窗时由视频页在 inactive 阶段接管，这里不重复处理
+    if (Platform.isAndroid && Pref.exitToMiniWindow) return;
+    enterPip();
   }
 
   // 获取实例 传参
@@ -1462,7 +1481,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   double screenRatio = 0.0;
   bool isManualFS = true;
   late final FullScreenMode mode = Pref.fullScreenMode;
-  late final horizontalScreen = GlobalData().horizontalScreen;
+  late final horizontalScreen = Pref.horizontalScreen;
   late final removeSafeArea = Pref.removeSafeArea;
 
   Future<void>? changeOrientation({
@@ -1819,9 +1838,28 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
             },
             child: GestureDetector(
               onTap: save,
-              child: ScreenshotLayout(
-                color: ColorScheme.of(context).onInverseSurface,
-                child: RawImage(image: image),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: min(MediaQuery.widthOf(context) / 3, 350),
+                    ),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          width: 5,
+                          color: ColorScheme.of(context).surface,
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(5),
+                        child: RawImage(image: image),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           );

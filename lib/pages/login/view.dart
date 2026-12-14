@@ -5,7 +5,6 @@ import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
-import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/login/controller.dart';
 import 'package:PiliPlus/utils/extension/widget_ext.dart';
@@ -36,6 +35,7 @@ class _LoginPageState extends State<LoginPage> {
   GlobalKey globalKey = GlobalKey();
   late bool isPortrait;
   late ThemeData theme;
+  late EdgeInsets padding;
 
   @override
   void didChangeDependencies() {
@@ -43,6 +43,9 @@ class _LoginPageState extends State<LoginPage> {
     _loginPageCtr.didChangeDependencies(context);
     theme = Theme.of(context);
     isPortrait = MediaQuery.isPortraitOf(context);
+    padding =
+        MediaQuery.viewPaddingOf(context).copyWith(top: 0) +
+        const EdgeInsets.only(bottom: 25);
   }
 
   Widget loginByQRCode() {
@@ -81,7 +84,7 @@ class _LoginPageState extends State<LoginPage> {
                 image.dispose();
                 SmartDialog.dismiss();
                 final picName =
-                    "${Constants.appName}_loginQRCode_${_loginPageCtr.codeInfo.value.data.authCode.hashCode.toUnsigned(32).toRadixString(16)}";
+                    "${Constants.appId}_loginQRCode_${_loginPageCtr.codeInfo.value.data.authCode.hashCode.toUnsigned(32).toRadixString(16)}";
                 ImageUtils.saveByteImg(bytes: pngBytes, fileName: picName);
               },
               icon: const Icon(Icons.save),
@@ -162,7 +165,7 @@ class _LoginPageState extends State<LoginPage> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Text(
-            '请务必在 ${Constants.appName} 开源仓库等可信渠道下载安装。',
+            '请务必从可信渠道下载安装，谨防二次打包的仿冒版本。',
             style: theme.textTheme.labelSmall!.copyWith(
               color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
             ),
@@ -354,7 +357,7 @@ class _LoginPageState extends State<LoginPage> {
             '根据 bilibili 官方登录接口规范，密码将在本地加盐、加密后传输。\n'
             '盐与公钥均由官方提供；以 RSA/ECB/PKCS1Padding 方式加密。\n'
             '账号密码仅用于该登录接口，不予保存；本地仅存储登录凭证。\n'
-            '请务必在 ${Constants.appName} 开源仓库等可信渠道下载安装。',
+            '请务必从可信渠道下载安装，谨防二次打包的仿冒版本。',
             textAlign: TextAlign.center,
             style: theme.textTheme.labelSmall!.copyWith(
               color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
@@ -504,7 +507,7 @@ class _LoginPageState extends State<LoginPage> {
           child: Text(
             '手机号仅用于 bilibili 官方发送验证码与登录接口，不予保存；\n'
             '本地仅存储登录凭证。\n'
-            '请务必在 ${Constants.appName} 开源仓库等可信渠道下载安装。',
+            '请务必从可信渠道下载安装，谨防二次打包的仿冒版本。',
             textAlign: TextAlign.center,
             style: theme.textTheme.labelSmall!.copyWith(
               color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
@@ -610,11 +613,8 @@ class _LoginPageState extends State<LoginPage> {
 
   Widget tabViewOuter(Widget child) {
     return SingleChildScrollView(
-      child: ViewSafeArea.horizontal(
-        bottom: true,
-        minBottom: 25,
-        child: child.constraintWidth(),
-      ),
+      padding: padding,
+      child: child.constraintWidth(),
     );
   }
 }

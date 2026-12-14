@@ -286,7 +286,10 @@ Future<void> _importAllDataFromArchive(BuildContext context) async {
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('导入所有数据？'),
-      content: const Text('将用压缩包内的设置、账号信息、历史评论、搜索记录、黑名单、自定义字体覆盖当前数据，此操作不可撤销。'),
+      content: const Text(
+        '将用压缩包内的设置、账号信息、历史评论、搜索记录、黑名单、'
+        '弹幕屏蔽规则、已下载视频的播放进度、自定义字体覆盖当前数据，此操作不可撤销。',
+      ),
       actions: actions,
     ),
   );

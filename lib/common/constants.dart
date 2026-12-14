@@ -1,5 +1,16 @@
 abstract final class Constants {
-  static const appName = 'PiliPlus';
+  static const appName = 'PiliPlus max';
+
+  /// 内部标识：包名、协议头（SponsorBlock）、目录名、媒体会话 identity。
+  ///
+  /// 改名只改 [appName]（显示用），**不要动这个**：
+  /// - 协议侧若按 origin 做白名单，改名会被拒
+  /// - 缓存 / 备份 / 相册目录换名会让旧数据变孤儿
+  /// - 日志里匹配 `(package:xxx` 用的也是它
+  static const appId = 'PiliPlus';
+
+  /// 改名前的标识，仅用于兼容旧备份包的来源校验
+  static const legacyAppName = 'PiliPlus';
   static const sourceCodeUrl = 'https://github.com/bggRGjQaUbCoE/PiliPlus';
 
   // 27eb53fc9058f8c3  移动端 Android

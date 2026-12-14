@@ -3,7 +3,6 @@ import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
-import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/space/space_shop/item.dart';
 import 'package:PiliPlus/pages/member_shop/controller.dart';
@@ -50,10 +49,13 @@ class _MemberShopState extends State<MemberShop>
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          ViewSliverSafeArea.bottom(
-            minTop: Style.safeSpace,
-            minLeft: Style.safeSpace,
-            minRight: Style.safeSpace,
+          SliverPadding(
+            padding: EdgeInsets.only(
+              top: 12,
+              left: Style.safeSpace,
+              right: Style.safeSpace,
+              bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
+            ),
             sliver: Obx(() => _buildBody(_controller.loadingState.value)),
           ),
         ],

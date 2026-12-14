@@ -1,6 +1,6 @@
 import 'dart:io' show Platform;
 
-import 'package:PiliPlus/common/widgets/icon/custom_icons.dart';
+import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/image_grid/image_grid_view.dart';
 import 'package:PiliPlus/models/common/audio_normalization.dart';
 import 'package:PiliPlus/models/common/super_chat_type.dart';
@@ -15,9 +15,9 @@ import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
+import 'package:PiliPlus/utils/android/mini_window_channel.dart';
 import 'package:PiliPlus/utils/desktop/window_controller.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
-import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/ios/pip_helper.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -180,13 +180,13 @@ List<SettingsModel> get playSettings => [
     title: '横屏分P/合集列表显示在Tab栏',
     leading: const Icon(Icons.format_list_numbered_rtl_sharp),
     setKey: SettingBoxKey.horizontalSeasonPanel,
-    defaultVal: GlobalData().horizontalScreen,
+    defaultVal: Pref.horizontalScreen,
   ),
   SwitchModel(
     title: '横屏播放页在侧栏打开UP主页',
     leading: const Icon(Icons.account_circle_outlined),
     setKey: SettingBoxKey.horizontalMemberPage,
-    defaultVal: GlobalData().horizontalScreen,
+    defaultVal: Pref.horizontalScreen,
   ),
   SwitchModel(
     title: '横屏在侧栏打开图片预览',
@@ -349,6 +349,20 @@ List<SettingsModel> get playSettings => [
               }
             }
           : null,
+    ),
+  // 2.2.1.42 新增：退出 App 时用系统悬浮窗代替画中画
+  if (Platform.isAndroid)
+    SwitchModel(
+      title: '退出时用小窗播放',
+      subtitle: '开启后按 Home 退出应用时改用桌面悬浮窗继续播放\n关闭则沿用上面的「后台画中画」设置',
+      leading: const Icon(Icons.filter_none),
+      setKey: SettingBoxKey.exitToMiniWindow,
+      defaultVal: false,
+      onChanged: (val) {
+        if (val) {
+          MiniWindowChannel.ensurePermission();
+        }
+      },
     ),
   // PiP on iOS only shows the video frames, without danmaku.
   if (Platform.isAndroid)

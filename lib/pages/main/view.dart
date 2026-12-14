@@ -389,12 +389,16 @@ class _MainAppState extends PopScopeState<MainApp>
     return type == .dynamics
         ? Obx(
             () {
-              final dynCount = _mainController.dynCount.value;
+              // 数字取「各 UP 未读条数之和」：点掉某个 UP 的头像后
+              // 那一桶被删掉，徽标立刻减去该 UP 的条数，不用等周期重算
+              final dynCount = _mainController.dynBadgeCount;
               return Badge(
                 isLabelVisible: dynCount > 0,
                 label: _mainController.dynamicBadgeMode == .number
-                    ? Text(dynCount.toString())
+                    ? Text(dynCount > 99 ? '99+' : dynCount.toString())
                     : null,
+                // 纯红点也放大到 8dp，否则在侧边栏图标上几乎看不见
+                smallSize: 8,
                 padding: const .symmetric(horizontal: 6),
                 child: icon,
               );

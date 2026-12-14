@@ -1,4 +1,4 @@
-import 'package:PiliPlus/common/widgets/icon/custom_icons.dart';
+import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/stateful_builder.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
@@ -12,9 +12,9 @@ import 'package:material_ui/material_ui.dart' hide StatefulBuilder;
 
 List<SettingsModel> get privacySettings => [
   NormalModel(
-    onTap: (context, setState) => Get.toNamed('/blackListPage'),
-    title: '黑名单管理',
-    subtitle: '已拉黑用户',
+    onTap: (context, setState) => Get.toNamed('/settingBan'),
+    title: '屏蔽与过滤',
+    subtitle: '黑名单、关键词、带货等已集中到「屏蔽设置」',
     leading: const Icon(Icons.block),
   ),
   const NormalModel(

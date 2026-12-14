@@ -32,7 +32,7 @@ class WebDav {
       uri: Pref.webdavUri,
       username: Pref.webdavUsername,
       password: Pref.webdavPassword,
-      directory: '$directory${Constants.appName}',
+      directory: '$directory${Constants.appId}',
     );
   }
 

@@ -3,14 +3,12 @@ import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
-import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart'
     show KeywordBlockingItem;
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/pages/whisper_block/controller.dart';
 import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
-import 'package:flutter_svg/svg.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -95,10 +93,12 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
                       ),
                     ),
                   ),
-                  ViewSafeArea.bottom(
-                    minLeft: 25,
-                    minRight: 25,
-                    minBottom: 10,
+                  Padding(
+                    padding: EdgeInsets.only(
+                      left: 25,
+                      right: 25,
+                      bottom: MediaQuery.viewPaddingOf(context).bottom + 10,
+                    ),
                     child: FilledButton.tonal(
                       onPressed: _onAdd,
                       child: const Row(
@@ -115,7 +115,11 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
                   spacing: 6,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    SvgPicture.asset(Assets.error, height: 156),
+                    Image.asset(
+                      Assets.illustration,
+                      height: 156,
+                      fit: BoxFit.contain,
+                    ),
                     const Text(
                       '还未添加屏蔽词',
                       style: TextStyle(

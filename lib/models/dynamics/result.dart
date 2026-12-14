@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
+import 'package:PiliPlus/models/common/ban_word_store.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamics_type.dart';
 import 'package:PiliPlus/models/dynamics/article_content_model.dart';
 import 'package:PiliPlus/models/model_avatar.dart';
@@ -10,6 +11,7 @@ import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/parse_bool.dart';
 import 'package:PiliPlus/utils/parse_int.dart';
 import 'package:PiliPlus/utils/parse_string.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 
 class DynamicsDataModel {
@@ -39,10 +41,9 @@ class DynamicsDataModel {
     return title ?? '';
   }
 
-  static RegExp banWordForDyn = RegExp(
-    Pref.banWordForDyn,
-    caseSensitive: false,
-  );
+  static RegExp banWordForDyn = BanWordStore.load(
+    SettingBoxKey.banWordForDyn,
+  ).buildRegExp();
   static bool enableFilter = banWordForDyn.pattern.isNotEmpty;
 
   static bool antiGoodsDyn = Pref.antiGoodsDyn;
@@ -463,6 +464,9 @@ class ModuleAuthorModel extends Avatar {
   bool? isTop;
   String? badgeText;
 
+  /// 当前登录账号是否已关注该作者（服务端下发，null 表示未提供）
+  bool? following;
+
   ModuleAuthorModel.fromJson(Map<String, dynamic> json) : super.fromJson(json) {
     if (json['official'] != null) {
       officialVerify ??= BaseOfficialVerify.fromJson(json['official']); // opus
@@ -483,6 +487,9 @@ class ModuleAuthorModel extends Avatar {
     }
     isTop = json['is_top'];
     badgeText = nonNullOrEmptyString(json['icon_badge']?['text']);
+    if (json['following'] case final bool following) {
+      this.following = following;
+    }
   }
 }
 

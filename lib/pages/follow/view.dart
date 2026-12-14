@@ -160,7 +160,7 @@ class _FollowPageState extends State<FollowPage>
       Success() => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ViewSafeArea.horizontal(
+          ViewSafeArea(
             child: TabBar(
               isScrollable: true,
               tabAlignment: TabAlignment.start,

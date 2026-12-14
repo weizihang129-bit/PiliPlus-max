@@ -227,6 +227,11 @@ abstract final class Api {
   // https://api.bilibili.com/x/polymer/web-dynamic/v1/feed/all?host_mid=548196587&offset=&page=1&features=itemOpusStyle
   static const String followDynamic = '/x/polymer/web-dynamic/v1/feed/all';
 
+  // 指定 UP 的空间动态（支持 type 过滤）
+  // https://api.bilibili.com/x/polymer/web-dynamic/v1/feed/space
+  // https://api.bilibili.com/x/polymer/web-dynamic/v1/feed/space?host_mid=548196587&offset=&type=video&features=itemOpusStyle
+  static const String spaceDynamic = '/x/polymer/web-dynamic/v1/feed/space';
+
   // 动态点赞
   // static const String likeDynamic =
   //     '${HttpString.tUrl}/dynamic_like/v1/dynamic_like/thumb';

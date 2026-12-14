@@ -4,7 +4,6 @@ import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
-import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/models_new/video/video_note_list/list.dart';
@@ -15,7 +14,6 @@ import 'package:PiliPlus/pages/webview/view.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
-import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -126,14 +124,20 @@ class _NoteListPageState extends State<NoteListPage>
         ],
       ),
     );
-    if (kReleaseMode && !Accounts.main.isLogin) {
+    if (!Accounts.main.isLogin) {
       return child;
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(child: child),
-        DecoratedBox(
+        Container(
+          padding: EdgeInsets.only(
+            left: 12,
+            right: 12,
+            top: 6,
+            bottom: MediaQuery.viewPaddingOf(context).bottom + 6,
+          ),
           decoration: BoxDecoration(
             color: theme.hoverColor,
             border: Border(
@@ -143,22 +147,17 @@ class _NoteListPageState extends State<NoteListPage>
               ),
             ),
           ),
-          child: ViewSafeArea.bottom(
-            minLeft: 12,
-            minRight: 12,
-            minTop: 6,
-            child: Builder(
-              builder: (context) => FilledButton.tonal(
-                style: FilledButton.styleFrom(
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  padding: EdgeInsets.zero,
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(6)),
-                  ),
+          child: Builder(
+            builder: (context) => FilledButton.tonal(
+              style: FilledButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: EdgeInsets.zero,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(6)),
                 ),
-                onPressed: () => _onTakeNote(context),
-                child: const Text('开始记笔记'),
               ),
+              onPressed: () => _onTakeNote(context),
+              child: const Text('开始记笔记'),
             ),
           ),
         ),

@@ -18,34 +18,11 @@ import 'dart:ui'
         TextBox;
 
 import 'package:PiliPlus/common/widgets/flutter/text_field/controller.dart';
-import 'package:characters/characters.dart' show StringCharacters;
-import 'package:flutter/foundation.dart'
-    show
-        ValueListenable,
-        ValueNotifier,
-        ChangeNotifier,
-        defaultTargetPlatform,
-        TargetPlatform,
-        UniqueKey,
-        clampDouble,
-        protected,
-        visibleForTesting;
-import 'package:flutter/gestures.dart'
-    show
-        TapGestureRecognizer,
-        DoubleTapGestureRecognizer,
-        LongPressGestureRecognizer,
-        GestureLongPressCallback,
-        HitTestTarget,
-        TapDownDetails;
+import 'package:characters/characters.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart' hide RenderEditable;
-import 'package:flutter/services.dart'
-    show
-        TextLayoutMetrics,
-        TextSelectionDelegate,
-        TextEditingValue,
-        SelectionChangedCause,
-        FloatingCursorDragState;
+import 'package:flutter/services.dart';
 
 const double _kCaretGap = 1.0; // pixels
 const double _kCaretHeightOffset = 2.0; // pixels
@@ -277,7 +254,7 @@ class RenderEditable extends RenderBox
   /// the number of lines. By default, it is 1, meaning this is a single-line
   /// text field. If it is not null, it must be greater than zero.
   ///
-  /// Use [ViewportOffset.zero] for the [_offset] if there is no need for
+  /// Use [ViewportOffset.zero] for the [offset] if there is no need for
   /// scrolling.
   RenderEditable({
     InlineSpan? text,
@@ -287,8 +264,8 @@ class RenderEditable extends RenderBox
     Color? backgroundCursorColor,
     ValueNotifier<bool>? showCursor,
     bool? hasFocus,
-    required this._startHandleLayerLink,
-    required this._endHandleLayerLink,
+    required LayerLink startHandleLayerLink,
+    required LayerLink endHandleLayerLink,
     int? maxLines = 1,
     int? minLines,
     bool expands = false,
@@ -302,28 +279,28 @@ class RenderEditable extends RenderBox
     double textScaleFactor = 1.0,
     TextScaler textScaler = TextScaler.noScaling,
     TextSelection? selection,
-    required this._offset,
+    required ViewportOffset offset,
     this.ignorePointer = false,
-    this._readOnly = false,
-    this._forceLine = true,
+    bool readOnly = false,
+    bool forceLine = true,
     TextHeightBehavior? textHeightBehavior,
     TextWidthBasis textWidthBasis = TextWidthBasis.parent,
     String obscuringCharacter = '•',
-    this._obscureText = false,
+    bool obscureText = false,
     Locale? locale,
     double cursorWidth = 1.0,
     double? cursorHeight,
     Radius? cursorRadius,
     bool paintCursorAboveText = false,
     Offset cursorOffset = Offset.zero,
-    this._devicePixelRatio = 1.0,
-    ui.BoxHeightStyle selectionHeightStyle = ui.BoxHeightStyle.tight,
+    double devicePixelRatio = 1.0,
+    ui.BoxHeightStyle selectionHeightStyle = ui.BoxHeightStyle.max,
     ui.BoxWidthStyle selectionWidthStyle = ui.BoxWidthStyle.tight,
-    this._enableInteractiveSelection,
+    bool? enableInteractiveSelection,
     this.floatingCursorAddedMargin = const EdgeInsets.fromLTRB(4, 4, 4, 5),
     TextRange? promptRectRange,
     Color? promptRectColor,
-    this._clipBehavior = Clip.hardEdge,
+    Clip clipBehavior = Clip.hardEdge,
     required this.textSelectionDelegate,
     RenderEditablePainter? painter,
     RenderEditablePainter? foregroundPainter,
@@ -364,10 +341,19 @@ class RenderEditable extends RenderBox
        _minLines = minLines,
        _expands = expands,
        _selection = selection,
+       _offset = offset,
        _cursorWidth = cursorWidth,
        _cursorHeight = cursorHeight,
        _paintCursorOnTop = paintCursorAboveText,
+       _enableInteractiveSelection = enableInteractiveSelection,
+       _devicePixelRatio = devicePixelRatio,
+       _startHandleLayerLink = startHandleLayerLink,
+       _endHandleLayerLink = endHandleLayerLink,
        _obscuringCharacter = obscuringCharacter,
+       _obscureText = obscureText,
+       _readOnly = readOnly,
+       _forceLine = forceLine,
+       _clipBehavior = clipBehavior,
        _hasFocus = hasFocus ?? false,
        _disposeShowCursor = showCursor == null {
     assert(!_showCursor.value || cursorColor != null);
@@ -606,8 +592,6 @@ class RenderEditable extends RenderBox
   }
 
   /// Controls how wide the selection highlight boxes are computed to be.
-  ///
-  /// Defaults to [ui.BoxWidthStyle.tight].
   ///
   /// See [ui.BoxWidthStyle] for details on available styles.
   ui.BoxWidthStyle get selectionWidthStyle =>
@@ -2995,7 +2979,9 @@ class RenderEditable extends RenderBox
 }
 
 class _RenderEditableCustomPaint extends RenderBox {
-  _RenderEditableCustomPaint({this._painter}) : super();
+  _RenderEditableCustomPaint({RenderEditablePainter? painter})
+    : _painter = painter,
+      super();
 
   @override
   RenderEditable? get parent => super.parent as RenderEditable?;
@@ -3106,7 +3092,9 @@ abstract class RenderEditablePainter extends ChangeNotifier {
 }
 
 class _TextHighlightPainter extends RenderEditablePainter {
-  _TextHighlightPainter() : _highlightColor = null, _highlightedRange = null;
+  _TextHighlightPainter({TextRange? highlightedRange, Color? highlightColor})
+    : _highlightedRange = highlightedRange,
+      _highlightColor = highlightColor;
 
   final Paint highlightPaint = Paint();
 

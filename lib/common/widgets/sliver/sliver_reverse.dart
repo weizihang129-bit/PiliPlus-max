@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+// ignore_for_file: prefer_initializing_formals
+
 import 'package:flutter/widgets.dart';
 
 class SliverListReverse extends SliverList {
@@ -26,6 +28,7 @@ class SliverListReverse extends SliverList {
   SliverListReverse.separated({
     super.key,
     required NullableIndexedWidgetBuilder itemBuilder,
+    super.findChildIndexCallback,
     super.findItemIndexCallback,
     required super.separatorBuilder,
     required int super.itemCount,
