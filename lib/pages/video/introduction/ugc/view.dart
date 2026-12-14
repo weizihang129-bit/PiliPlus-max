@@ -14,7 +14,6 @@ import 'package:PiliPlus/common/widgets/selection_text.dart';
 import 'package:PiliPlus/common/widgets/stat/stat.dart';
 import 'package:PiliPlus/common/widgets/translucent_column.dart';
 import 'package:PiliPlus/http/sponsor_block.dart';
-import 'package:PiliPlus/models_new/video/video_ai_conclusion/model_result.dart';
 import 'package:PiliPlus/models_new/video/video_detail/data.dart';
 import 'package:PiliPlus/models_new/video/video_detail/desc_v2.dart';
 import 'package:PiliPlus/models_new/video/video_detail/episode.dart';
@@ -53,14 +52,14 @@ class UgcIntroPanel extends StatefulWidget {
   const UgcIntroPanel({
     super.key,
     required this.heroTag,
-    required this.showAiBottomSheet,
+    required this.onAiTap,
     required this.showEpisodes,
     required this.onShowMemberPage,
     required this.isPortrait,
     required this.isHorizontal,
   });
   final String heroTag;
-  final Function showAiBottomSheet;
+  final Function onAiTap;
   final ShowEpisodes showEpisodes;
   final ValueChanged<int?> onShowMemberPage;
   final bool isPortrait;
@@ -989,28 +988,14 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
     );
   }
 
+  // 简介区的 AI 图标：切到「AI总结」tab。生成、进度、结果都在那边，
+  // 不再弹底部面板（同一个功能只留一套展示）。
   Widget get _aiBtn => Positioned(
     right: 8,
     child: Center(
       child: GestureDetector(
         behavior: .opaque,
-        onTap: () async {
-          if (introController.aiConclusionResult == null) {
-            await introController.aiConclusion();
-          }
-          // 本地兜底正在后台转写，已有提示，不再弹「不支持」
-          if (introController.aiLocalPending) return;
-          if (introController.aiConclusionResult case AiConclusionResult(
-            :final summary,
-            :final outline,
-          )) {
-            if (summary?.isNotEmpty == true || outline?.isNotEmpty == true) {
-              widget.showAiBottomSheet();
-            } else {
-              SmartDialog.showToast("当前视频不支持AI视频总结");
-            }
-          }
-        },
+        onTap: () => widget.onAiTap(),
         child: Image.asset(
           semanticLabel: 'AI总结',
           Assets.ai,

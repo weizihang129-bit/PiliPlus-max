@@ -17,7 +17,13 @@ import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
+
+/// 进度上报：[stage] 是当前阶段文案，[ratio] 是 0~1 的真实下界进度。
+///
+/// 只报「已经确实完成到哪一步」，不做假推进；无法量化的阶段（语音转写、
+/// 模型生成都是单次 POST，服务商不返回中间进度）就停在那个下界上，
+/// 由界面用「进行中」的转圈表示仍在跑。
+typedef AiProgressFn = void Function(String stage, double ratio);
 
 /// 本地 AI 总结失败时抛出的、可直接展示给用户的错误。
 class AiSummaryException implements Exception {
@@ -243,6 +249,7 @@ abstract final class AiSummaryService {
     String? title,
     String? desc,
     List<Map<String, dynamic>>? officialSubtitle,
+    AiProgressFn? onProgress,
   }) async {
     if (_apiKey.isEmpty) {
       throw const AiSummaryException('未配置 API Key，请到「AI 总结」设置里填写');
@@ -251,11 +258,15 @@ abstract final class AiSummaryService {
         ? ''
         : textFromSegments(officialSubtitle);
     if (text.trim().isEmpty) {
+      onProgress?.call('正在获取视频字幕', 0.12);
       text = await fetchPlayerSubtitle(bvid: bvid, cid: cid) ?? '';
+    } else {
+      onProgress?.call('已读取官方字幕', 0.2);
     }
     if (text.trim().isEmpty) {
       throw const AiSummaryException('该视频没有任何字幕', noSubtitle: true);
     }
+    onProgress?.call('正在把字幕交给模型', 0.3);
     final res = await _summarize(
       title: title,
       desc: desc,
@@ -264,21 +275,28 @@ abstract final class AiSummaryService {
       source: '本地模型',
     );
     _writeCache(bvid, cid, res, '本地模型');
+    onProgress?.call('总结已生成', 1);
     return res;
   }
 
   // ---------------------------------------------------------------- 转写
 
-  /// 音频转写 + 总结（慢路径），后台执行，完成后写缓存并提示。
-  static Future<void> transcribeInBackground({
+  /// 音频转写 + 总结（慢路径）。成功返回结果，失败抛 [AiSummaryException]。
+  ///
+  /// 只有「下载音轨」这一段服务端会返回真实字节数，其余（探测、转写、总结）
+  /// 都是单次请求，只能阶段性地把进度下界往上推。
+  static Future<AiConclusionResult> transcribeAndSummarize({
     required String bvid,
     required int cid,
     String? title,
     String? desc,
     int? duration,
+    AiProgressFn? onProgress,
   }) async {
     final tag = '${bvid}_$cid';
-    if (_running.contains(tag)) return;
+    if (_running.contains(tag)) {
+      throw const AiSummaryException('该视频正在转写中，请稍候');
+    }
     _running.add(tag);
     File? tmp;
     try {
@@ -294,11 +312,13 @@ abstract final class AiSummaryService {
         throw const AiSummaryException('已开启「仅 Wi-Fi 转写」，请连 Wi-Fi 后再试');
       }
 
+      onProgress?.call('正在解析音轨地址', 0.18);
       final audioUrls = await _pickAudioUrls(bvid: bvid, cid: cid);
       if (audioUrls.isEmpty) {
         throw const AiSummaryException('拿不到该视频的音轨');
       }
       // PCDN（mcdn）候选实测 404，必须逐个探测后再下载（实测 upos 镜像才通）
+      onProgress?.call('正在探测可用音轨', 0.24);
       final audioUrl = await _probeAudioUrl(audioUrls, bvid);
       if (audioUrl == null) {
         throw const AiSummaryException('所有音轨地址都不可用');
@@ -307,6 +327,7 @@ abstract final class AiSummaryService {
       final dir = Directory(tmpDirPath);
       if (!dir.existsSync()) dir.createSync(recursive: true);
       tmp = File('${dir.path}/ai_sum_$tag.m4a');
+      onProgress?.call('正在下载音频 0%', 0.26);
       await _cdn.download(
         audioUrl,
         tmp.path,
@@ -316,6 +337,15 @@ abstract final class AiSummaryService {
             'Referer': 'https://www.bilibili.com/video/$bvid/',
           },
         ),
+        onReceiveProgress: (received, total) {
+          if (total > 0) {
+            final p = (received / total).clamp(0.0, 1.0);
+            onProgress?.call(
+              '正在下载音频 ${(p * 100).toStringAsFixed(0)}%',
+              0.26 + 0.24 * p,
+            );
+          }
+        },
       );
       if (!tmp.existsSync() || tmp.lengthSync() < 1024) {
         throw const AiSummaryException('音轨下载失败');
@@ -324,6 +354,7 @@ abstract final class AiSummaryService {
         throw const AiSummaryException('音轨超过 50MB，服务商不接受');
       }
 
+      onProgress?.call('正在语音转写，服务商不返回进度', 0.52);
       final form = FormData.fromMap({
         'model': _asrModel,
         'file': await MultipartFile.fromFile(tmp.path, filename: 'audio.m4a'),
@@ -341,6 +372,7 @@ abstract final class AiSummaryService {
         throw const AiSummaryException('转写结果为空，可能是纯音乐或无人声');
       }
 
+      onProgress?.call('正在把转写文本交给模型', 0.82);
       final res = await _summarize(
         title: title,
         desc: desc,
@@ -349,14 +381,8 @@ abstract final class AiSummaryService {
         source: '本地转写',
       );
       _writeCache(bvid, cid, res, '本地转写');
-      SmartDialog.showToast('本地总结已生成，点 AI 图标查看');
-    } on AiSummaryException catch (e) {
-      SmartDialog.showToast(e.message);
-    } on DioException catch (e) {
-      SmartDialog.showToast(_dioMessage(e, uploading: true));
-    } catch (e) {
-      if (kDebugMode) debugPrint('transcribeInBackground: $e');
-      SmartDialog.showToast('转写失败，请稍后再试');
+      onProgress?.call('总结已生成', 1);
+      return res;
     } finally {
       _running.remove(tag);
       try {

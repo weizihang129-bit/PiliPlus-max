@@ -23,6 +23,8 @@ class AiConclusionPanel extends CommonSlidePage {
     AiConclusionResult res, {
     Key? key,
     bool tap = true,
+    double bottomPad = 100,
+    void Function(int seconds)? onSeek,
   }) {
     final outline = res.outline;
     final hasOutline = outline != null && outline.isNotEmpty;
@@ -71,7 +73,7 @@ class AiConclusionPanel extends CommonSlidePage {
                 right: 14,
                 bottom: !tap
                     ? 0
-                    : MediaQuery.viewPaddingOf(context).bottom + 100,
+                    : MediaQuery.viewPaddingOf(context).bottom + bottomPad,
               ),
               sliver: SliverList.builder(
                 itemCount: outline.length,
@@ -113,13 +115,18 @@ class AiConclusionPanel extends CommonSlidePage {
                                     recognizer: tap
                                         ? (NoDeadlineTapGestureRecognizer()
                                             ..onTap = () {
+                                              final ts = item.timestamp!;
+                                              // tab 里没有 Get.arguments 的 heroTag，
+                                              // 由调用方直接给出播放器跳转方式
+                                              if (onSeek != null) {
+                                                onSeek(ts);
+                                                return;
+                                              }
                                               try {
                                                 Get.find<VideoDetailController>(
                                                   tag: Get.arguments['heroTag'],
                                                 ).plPlayerController.seekTo(
-                                                  Duration(
-                                                    seconds: item.timestamp!,
-                                                  ),
+                                                  Duration(seconds: ts),
                                                 );
                                               } catch (_) {}
                                             })

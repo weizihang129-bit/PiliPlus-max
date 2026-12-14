@@ -15,7 +15,7 @@
 ![GitHub last commit](https://img.shields.io/github/last-commit/weizihang129-bit/PiliPlus-max)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
-**Current version: `2.2.1.49` (versionCode 2026120749)** · upstream baseline `tag 2.2.1`
+**Current version: `2.2.1.50` (versionCode 2026120750)** · upstream baseline `tag 2.2.1`
 
 </div>
 

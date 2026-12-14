@@ -114,6 +114,11 @@ class VideoDetailController extends GetxController
   /// tabs相关配置
   late TabController tabCtr;
 
+  /// 「AI总结」tab 的当前下标；-1 表示这个视频不显示该 tab。
+  /// 由 VideoDetailView.buildTabBar 每次重建时写入（评论、播放列表是否
+  /// 存在都会影响下标，所以不能写死）。
+  int aiTabIndex = -1;
+
   // 请求返回的视频信息
   late PlayUrlModel data;
   final RxBool videoState = false.obs;

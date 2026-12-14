@@ -24,7 +24,7 @@ import 'package:PiliPlus/models_new/video/video_tag/data.dart';
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
 import 'package:PiliPlus/pages/danmaku/view.dart';
 import 'package:PiliPlus/pages/episode_panel/view.dart';
-import 'package:PiliPlus/pages/video/ai_conclusion/view.dart';
+import 'package:PiliPlus/pages/video/ai_conclusion/tab_page.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/local/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/local/view.dart';
@@ -141,6 +141,16 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     }
     return pgcIntroController.pgcItem.hasEpisodesOrSeasons;
   }
+
+  /// 「AI总结」tab：只对 UGC 视频有意义（总结走的是视频详情接口）。
+  /// 注意顺序——[ugcIntroController] 是 late final，非 UGC 时没被赋值，
+  /// 必须先判断 isUgc 再取它。
+  bool get _shouldShowAiTab =>
+      videoDetailController.isUgc && ugcIntroController.enableAi;
+
+  Widget get aiSummaryTab => AiSummaryTabPage(
+    controller: ugcIntroController,
+  );
 
   final videoReplyPanelKey = GlobalKey();
   final videoRelatedKey = GlobalKey();
@@ -627,6 +637,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                         videoIntro(isHorizontal: false, needCtr: false),
                         if (videoDetailController.showReply)
                           videoReplyPanel(isNested: true),
+                        if (_shouldShowAiTab) aiSummaryTab,
                         if (_shouldShowSeasonPanel) seasonPanel,
                       ],
                     ),
@@ -839,6 +850,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                           height: maxHeight,
                         ),
                         if (videoDetailController.showReply) videoReplyPanel(),
+                        if (_shouldShowAiTab) aiSummaryTab,
                         if (_shouldShowSeasonPanel) seasonPanel,
                       ],
                     ),
@@ -899,6 +911,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                             children: [
                               if (videoDetailController.showReply)
                                 videoReplyPanel(),
+                              if (_shouldShowAiTab) aiSummaryTab,
                               if (_shouldShowSeasonPanel) seasonPanel,
                             ],
                           ),
@@ -1002,6 +1015,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                             ),
                           ),
                         if (videoDetailController.showReply) videoReplyPanel(),
+                        if (_shouldShowAiTab) aiSummaryTab,
                         if (_shouldShowSeasonPanel) seasonPanel,
                       ],
                     ),
@@ -1051,6 +1065,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   Widget _childWhenDisabledAlmostSquareInner(bool isFullScreen) {
     final shouldShowSeasonPanel = _shouldShowSeasonPanel;
+    final shouldShowAiTab = _shouldShowAiTab;
     final double height = maxHeight / 2.5;
     final videoHeight = isFullScreen
         ? maxHeight - (isWindowMode && !isPortrait ? 0 : padding.top)
@@ -1087,6 +1102,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                             width: () {
                               double flex = 1;
                               if (videoDetailController.showReply) flex++;
+                              if (shouldShowAiTab) flex++;
                               if (shouldShowSeasonPanel) flex++;
                               return maxWidth / flex;
                             }(),
@@ -1095,6 +1111,13 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                         ),
                         if (videoDetailController.showReply)
                           Expanded(child: videoReplyPanel()),
+                        if (shouldShowAiTab)
+                          Expanded(
+                            child: AiSummaryTabPage(
+                              controller: ugcIntroController,
+                              autoStart: true,
+                            ),
+                          ),
                         if (shouldShowSeasonPanel) Expanded(child: seasonPanel),
                       ],
                     ),
@@ -1331,18 +1354,37 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       if (showIntro)
         videoDetailController.isFileSource ? '离线视频' : introText ?? '简介',
       if (videoDetailController.showReply) '评论',
+      if (_shouldShowAiTab) 'AI总结',
       if (_shouldShowSeasonPanel) '播放列表',
     ];
+    // AI tab 的下标每次重建都可能变（评论/播放列表未必都在），存下来给
+    // 简介区的 AI 图标和 TabController 的监听用。
+    videoDetailController.aiTabIndex = _shouldShowAiTab
+        ? tabs.indexOf('AI总结')
+        : -1;
+
     if (videoDetailController.tabCtr.length != tabs.length) {
       videoDetailController.tabCtr.dispose();
-      videoDetailController.tabCtr = TabController(
+      final ctr = TabController(
         vsync: videoDetailController,
         length: tabs.length,
         initialIndex: tabs.isEmpty
             ? 0
             : videoDetailController.tabCtr.index.clamp(0, tabs.length - 1),
       );
+      // 点标签和左右滑动都要能唤醒 AI 总结（onTap 只在点标签时触发）
+      ctr.addListener(() {
+        if (!mounted || ctr.indexIsChanging) return;
+        if (ctr.index != videoDetailController.aiTabIndex) return;
+        if (!_shouldShowAiTab) return;
+        ugcIntroController.aiConclusion();
+      });
+      videoDetailController.tabCtr = ctr;
     }
+
+    // 4 个 tab（简介/评论/播放列表/AI总结）时每个只剩 ~90dp，
+    // 「评论 1.2万」按 13 号字会挤到相邻标签，降一号。
+    final tabFontSize = tabs.length >= 4 ? 12.0 : 13.0;
 
     Widget tabBar() {
       final flag = !needIndicator || tabs.length == 1;
@@ -1355,8 +1397,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         indicator: flag ? const BoxDecoration() : null,
         labelColor: flag ? colorScheme.onSurface : null,
         labelStyle:
-            TabBarTheme.of(context).labelStyle?.copyWith(fontSize: 13) ??
-            const TextStyle(fontSize: 13),
+            TabBarTheme.of(context).labelStyle?.copyWith(
+              fontSize: tabFontSize,
+            ) ??
+            TextStyle(fontSize: tabFontSize),
         onTap: (value) {
           void animToTop() {
             if (onTap != null) {
@@ -1678,7 +1722,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           UgcIntroPanel(
             key: videoIntroKey,
             heroTag: heroTag,
-            showAiBottomSheet: showAiBottomSheet,
+            onAiTap: jumpToAiTab,
             showEpisodes: showEpisodes,
             onShowMemberPage: onShowMemberPage,
             isPortrait: isPortrait,
@@ -1865,13 +1909,12 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     heroTag: heroTag,
   );
 
-  // ai总结
-  void showAiBottomSheet() {
-    videoDetailController.childKey.currentState?.showBottomSheet(
-      constraints: const BoxConstraints(),
-      (context) =>
-          AiConclusionPanel(item: ugcIntroController.aiConclusionResult!),
-    );
+  // ai总结：简介区的图标现在直接切到「AI总结」tab，不再另弹底部面板，
+  // 免得同一个功能有两种展示。
+  void jumpToAiTab() {
+    final index = videoDetailController.aiTabIndex;
+    if (index < 0) return;
+    videoDetailController.tabCtr.animateTo(index);
   }
 
   void showIntroDetail(
