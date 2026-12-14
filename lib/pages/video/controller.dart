@@ -119,6 +119,10 @@ class VideoDetailController extends GetxController
   /// 存在都会影响下标，所以不能写死）。
   int aiTabIndex = -1;
 
+  /// 是否已由用户点 AI 图标「唤出」这个 tab（只对「按需显示」模式有意义）。
+  /// 跟随视频页生命周期：退出页面回来重新收起，同一次浏览内翻视频则保持。
+  bool aiTabRevealed = false;
+
   // 请求返回的视频信息
   late PlayUrlModel data;
   final RxBool videoState = false.obs;

@@ -145,8 +145,11 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   /// 「AI总结」tab：只对 UGC 视频有意义（总结走的是视频详情接口）。
   /// 注意顺序——[ugcIntroController] 是 late final，非 UGC 时没被赋值，
   /// 必须先判断 isUgc 再取它。
+  /// 开了「按需显示」时不常驻，等用户点简介区图标把 [aiTabRevealed] 置真。
   bool get _shouldShowAiTab =>
-      videoDetailController.isUgc && ugcIntroController.enableAi;
+      videoDetailController.isUgc &&
+      ugcIntroController.enableAi &&
+      (!ugcIntroController.aiTabOnDemand || videoDetailController.aiTabRevealed);
 
   Widget get aiSummaryTab => AiSummaryTabPage(
     controller: ugcIntroController,
@@ -1364,13 +1367,14 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         : -1;
 
     if (videoDetailController.tabCtr.length != tabs.length) {
+      // 先取旧下标再 dispose：dispose 之后再读 index 属于访问已销毁的对象，
+      // 「AI总结」按需出现时 tab 数会中途变化，会走到这条路。
+      final prevIndex = videoDetailController.tabCtr.index;
       videoDetailController.tabCtr.dispose();
       final ctr = TabController(
         vsync: videoDetailController,
         length: tabs.length,
-        initialIndex: tabs.isEmpty
-            ? 0
-            : videoDetailController.tabCtr.index.clamp(0, tabs.length - 1),
+        initialIndex: tabs.isEmpty ? 0 : prevIndex.clamp(0, tabs.length - 1),
       );
       // 点标签和左右滑动都要能唤醒 AI 总结（onTap 只在点标签时触发）
       ctr.addListener(() {
@@ -1911,10 +1915,28 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   // ai总结：简介区的图标现在直接切到「AI总结」tab，不再另弹底部面板，
   // 免得同一个功能有两种展示。
+  // 「按需显示」模式下 tab 此刻还不存在：先置真让 buildTabBar 把它加进
+  // tabs（TabBar 与 TabBarView 同帧一起变），下一帧拿到新下标再跳过去。
+  // animateTo 会触发 TabController 的监听器，生成由它启动，这里不重复调。
   void jumpToAiTab() {
     final index = videoDetailController.aiTabIndex;
-    if (index < 0) return;
-    videoDetailController.tabCtr.animateTo(index);
+    if (index >= 0) {
+      if (index < videoDetailController.tabCtr.length) {
+        videoDetailController.tabCtr.animateTo(index);
+      }
+      return;
+    }
+    if (videoDetailController.aiTabRevealed) return;
+    if (!videoDetailController.isUgc || !ugcIntroController.enableAi) return;
+    videoDetailController.aiTabRevealed = true;
+    setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final i = videoDetailController.aiTabIndex;
+      if (i >= 0 && i < videoDetailController.tabCtr.length) {
+        videoDetailController.tabCtr.animateTo(i);
+      }
+    });
   }
 
   void showIntroDetail(

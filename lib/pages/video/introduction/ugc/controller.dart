@@ -63,6 +63,9 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
 
   late final showArgueMsg = Pref.showArgueMsg;
   late final enableAi = Pref.enableAi;
+
+  /// 「AI总结」标签按需显示：进页面不占位，点 AI 图标才出现。
+  late final aiTabOnDemand = Pref.aiTabOnDemand;
   late final horizontalMemberPage = Pref.horizontalMemberPage;
 
   /// AI 总结 tab 的结果。null 表示还没生成（见 [aiError] / [aiRunning]）。
@@ -879,6 +882,9 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
   /// [force] = true 时忽略缓存重新生成（页面上的「重新生成」）。
   Future<void> aiConclusion({bool force = false}) async {
     if (aiRunning.value) return;
+    // 已经有结果就别重跑：点图标切到同一 tab 时 TabController 仍会通知一次，
+    // 不挡住的话每次点都白调一次付费接口。
+    if (!force && aiResult.value != null && aiError.value == null) return;
     final bvid = videoDetail.value.bvid;
     final cid = this.cid.value;
     if (bvid == null) return;

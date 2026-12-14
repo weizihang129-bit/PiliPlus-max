@@ -222,6 +222,13 @@ List<SettingsModel> get extraSettings => [
     defaultVal: false,
   ),
   const SwitchModel(
+    title: 'AI总结标签按需显示',
+    subtitle: '开启后视频页不再常驻该标签，点简介区AI图标才出现',
+    leading: Icon(Icons.engineering_outlined),
+    setKey: SettingBoxKey.aiTabOnDemand,
+    defaultVal: false,
+  ),
+  const SwitchModel(
     title: '消息页禁用"收到的赞"功能',
     subtitle: '禁止打开入口，降低网络社交依赖',
     leading: Icon(Icons.beach_access_outlined),

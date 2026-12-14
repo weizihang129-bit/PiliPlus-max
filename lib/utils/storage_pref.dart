@@ -905,6 +905,11 @@ abstract final class Pref {
   static bool get enableAi =>
       _setting.get(SettingBoxKey.enableAi, defaultValue: false);
 
+  /// 「AI总结」tab 是否按需显示：开启后进视频页不占位，
+  /// 点简介区的 AI 图标才让这个 tab 出现。
+  static bool get aiTabOnDemand =>
+      _setting.get(SettingBoxKey.aiTabOnDemand, defaultValue: false);
+
   static bool get enableOnlineTotal =>
       _setting.get(SettingBoxKey.enableOnlineTotal, defaultValue: false);
 
