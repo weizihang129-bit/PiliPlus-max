@@ -1,5 +1,5 @@
 <div align="center">
-    <img width="180" height="180" src="assets/images/logo/logo.png">
+    <img width="180" height="180" src="assets/images/logo/logo_2.png">
 </div>
 
 <div align="center">
