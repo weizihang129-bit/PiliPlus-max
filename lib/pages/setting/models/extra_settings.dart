@@ -10,6 +10,7 @@ import 'package:PiliPlus/common/widgets/image_grid/image_grid_view.dart'
     show ImageGridView, ImageModel;
 import 'package:PiliPlus/http/fav.dart';
 import 'package:PiliPlus/http/loading_state.dart';
+import 'package:PiliPlus/models/common/refresh_anim_style.dart';
 import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
 import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
 import 'package:PiliPlus/pages/home/controller.dart';
@@ -107,6 +108,12 @@ List<SettingsModel> get extraSettings => [
     getSubtitle: () =>
         '当前指示器高度: ${Pref.refreshDisplacement}, 刷新滑动距离: $refreshDragExtent',
     onTap: _showRefreshDialog,
+  ),
+  NormalModel(
+    title: '下拉刷新动画',
+    leading: const Icon(Icons.auto_awesome),
+    getSubtitle: () => RefreshAnimStyle.nameOf(Pref.refreshAnimStyle),
+    onTap: (context, setState) => Get.toNamed('/refreshAnimSet'),
   ),
   const SwitchModel(
     title: '显示热门推荐',

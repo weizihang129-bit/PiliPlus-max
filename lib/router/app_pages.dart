@@ -62,6 +62,7 @@ import 'package:PiliPlus/pages/setting/pages/display_mode.dart';
 import 'package:PiliPlus/pages/setting/pages/font_setting.dart';
 import 'package:PiliPlus/pages/setting/pages/logs.dart';
 import 'package:PiliPlus/pages/setting/pages/play_speed_set.dart';
+import 'package:PiliPlus/pages/setting/pages/refresh_anim_set.dart';
 import 'package:PiliPlus/pages/setting/pages/reply_level_shield.dart';
 import 'package:PiliPlus/pages/setting/view.dart';
 import 'package:PiliPlus/pages/settings_search/view.dart';
@@ -134,6 +135,11 @@ class Routes {
     GetPage(
       name: '/replyLevelShield',
       page: () => const ReplyLevelShieldPage(),
+    ),
+    // 下拉刷新动画
+    GetPage(
+      name: '/refreshAnimSet',
+      page: () => const RefreshAnimSetPage(),
     ),
     // 通用关键词标签页（评论/标题/分区/动态共用）
     GetPage(name: '/banWord', page: () => const BanWordPage()),

@@ -6,7 +6,9 @@
 
 import 'dart:async' show Completer;
 
+import 'package:PiliPlus/common/widgets/flutter/refresh_anim.dart';
 import 'package:PiliPlus/common/widgets/refresh_layout.dart';
+import 'package:PiliPlus/models/common/refresh_anim_style.dart';
 import 'package:PiliPlus/common/widgets/scroll_behavior.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show BouncingScrollPhysicsExt;
@@ -227,6 +229,7 @@ class RefreshIndicatorState extends State<RefreshIndicator>
   late Animation<Color?> _valueColor;
 
   RefreshIndicatorStatus? _status;
+  int _animStyle = 0;
   late Future<void> _pendingRefreshFuture;
   double? _dragOffset;
   late Color _effectiveValueColor;
@@ -389,6 +392,8 @@ class RefreshIndicatorState extends State<RefreshIndicator>
     _dragOffset = 0.0;
     _scaleController.value = 0.0;
     _positionController.value = 0.0;
+    // 每次下拉开始时按设置解析一次（随机模式每次重新抽）
+    _animStyle = RefreshAnimStyle.resolve(Pref.refreshAnimStyle);
     return true;
   }
 
@@ -419,7 +424,10 @@ class RefreshIndicatorState extends State<RefreshIndicator>
       case RefreshIndicatorStatus.done:
         await _scaleController.animateTo(
           1.0,
-          duration: _kIndicatorScaleDuration,
+          // 自绘动画的完成收尾（爆闪/扩散）需要更长时间才看得清
+          duration: _animStyle == 0
+              ? _kIndicatorScaleDuration
+              : const Duration(milliseconds: 420),
         );
       case RefreshIndicatorStatus.canceled:
         await _positionController.animateTo(
@@ -525,14 +533,12 @@ class RefreshIndicatorState extends State<RefreshIndicator>
       indicator: _status == null
           ? null
           : AnimatedBuilder(
-              animation: _positionController,
-              builder: (context, child) => RefreshProgressIndicator(
-                value: showIndeterminateIndicator ? null : _value.value,
-                valueColor: _valueColor,
-                backgroundColor: widget.backgroundColor,
-                strokeWidth: widget.strokeWidth,
-                elevation: widget.elevation,
-              ),
+              animation: Listenable.merge([
+                _positionController,
+                _scaleController,
+              ]),
+              builder: (context, child) =>
+                  _buildIndicator(showIndeterminateIndicator),
             ),
     );
 
@@ -558,6 +564,60 @@ class RefreshIndicatorState extends State<RefreshIndicator>
         ),
       ),
       child: child,
+    );
+  }
+
+  Widget _buildIndicator(bool showIndeterminateIndicator) {
+    final style = _animStyle;
+    if (style == 0) {
+      return RefreshProgressIndicator(
+        value: showIndeterminateIndicator ? null : _value.value,
+        valueColor: _valueColor,
+        backgroundColor: widget.backgroundColor,
+        strokeWidth: widget.strokeWidth,
+        elevation: widget.elevation,
+      );
+    }
+    // _valueColor 在 _positionController.value 达到 1.5 的倒数时完全显色，
+    // 这里把同一段行程映射成 0..1 的下拉进度。
+    const double armValue = 1.0 / _kDragSizeFactorLimit;
+    RefreshAnimPhase phase = RefreshAnimPhase.pull;
+    double progress = 0;
+    double doneP = 0;
+    switch (_status) {
+      case RefreshIndicatorStatus.drag:
+        progress = clampDouble(
+          _positionController.value / armValue,
+          0.0,
+          1.0,
+        );
+        phase = progress >= 1.0
+            ? RefreshAnimPhase.hold
+            : RefreshAnimPhase.pull;
+      case RefreshIndicatorStatus.snap:
+        phase = RefreshAnimPhase.hold;
+        progress = 1;
+      case RefreshIndicatorStatus.refresh:
+        phase = RefreshAnimPhase.refresh;
+        progress = 1;
+      case RefreshIndicatorStatus.done:
+        phase = RefreshAnimPhase.done;
+        progress = 1;
+        doneP = _scaleController.value;
+      case RefreshIndicatorStatus.canceled:
+        progress = clampDouble(
+          _positionController.value / armValue,
+          0.0,
+          1.0,
+        );
+      case null:
+        progress = 0;
+    }
+    return RefreshAnimView(
+      style: style,
+      phase: phase,
+      progress: progress,
+      doneP: doneP,
     );
   }
 

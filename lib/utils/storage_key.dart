@@ -100,6 +100,7 @@ abstract final class SettingBoxKey {
       savedRcmdTip = 'savedRcmdTip',
       openInBrowser = 'openInBrowser',
       refreshDisplacement = 'refreshDisplacement',
+      refreshAnimStyle = 'refreshAnimStyle',
       showHotRcmd = 'showHotRcmd',
       audioNormalization = 'audioNormalization',
       fallbackNormalization = 'fallbackNormalization',

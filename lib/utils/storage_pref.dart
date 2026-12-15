@@ -344,6 +344,11 @@ abstract final class Pref {
     defaultValue: PlatformUtils.isMobile ? 20.0 : 40.0,
   );
 
+  /// 下拉刷新动画样式下标：0 默认圆环，1..9 自绘款式，10 随机。
+  /// 默认 1（A · 魔法阵 · 星环），用户可在 设置→额外设置→下拉刷新动画 里改。
+  static int get refreshAnimStyle =>
+      _setting.get(SettingBoxKey.refreshAnimStyle, defaultValue: 1);
+
   static String get blockUserID {
     String? blockUserID = _setting.get(SettingBoxKey.blockUserID);
     if (blockUserID == null || blockUserID.isEmpty) {
