@@ -31,6 +31,7 @@ import 'package:PiliPlus/models_new/video/video_shot/data.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/app_sign.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
+import 'package:PiliPlus/utils/global_ban_filter.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/recommend_filter.dart';
@@ -104,6 +105,11 @@ abstract final class VideoHttp {
       for (final i in res.data['data']['item']) {
         //过滤掉live与ad，以及拉黑用户
         if (_filterWebRcmd(i)) continue;
+        // 全站屏蔽：标题/分区名命中即隐藏（优先于已关注豁免）
+        if (GlobalBanFilter.matches(i['title'] as String?) ||
+            GlobalBanFilter.matches(i['tname'] as String?)) {
+          continue;
+        }
         // 桌面版推荐此前完全没接「分区关键词」（App 推荐有，这里漏了）
         if (_filterZone(i['tname'])) continue;
         final videoItem = RcmdVideoItemModel.fromJson(i);
@@ -207,6 +213,11 @@ abstract final class VideoHttp {
         // 屏蔽推广和拉黑用户
         if (_filterAppRcmd(i)) continue;
         final videoItem = RcmdVideoItemAppModel.fromJson(i);
+        // 全站屏蔽：标题/分区名命中即隐藏（优先于已关注豁免）
+        if (GlobalBanFilter.matches(videoItem.title) ||
+            GlobalBanFilter.matches(i['args']?['tname'] as String?)) {
+          continue;
+        }
         // 分区过滤排在「已关注 UP 豁免」之后：开启豁免时，
         // 已关注 UP 的视频不因所属分区命中而被丢弃
         final exempt =
@@ -223,15 +234,20 @@ abstract final class VideoHttp {
         list.add(videoItem);
         // 第二重匹配：分区关键词也按视频的完整标签判断。
         // 只对走到这里的候选查（一页通常 5–10 条），全部并发。
-        if (enableFilter && tagFilter) {
+        // 全站屏蔽同样按标签再判一次（global 词不分普通/正则都可命中标签）。
+        if ((enableFilter && tagFilter) || GlobalBanFilter.enabled) {
           pending.add(videoItem);
         }
       }
       if (pending.isNotEmpty) {
-        final hits = await VideoTagFilter.matchAny(
-          pending.map((e) => e.bvid ?? ''),
-          zoneRegExp,
-        );
+        final bvids = pending.map((e) => e.bvid ?? '');
+        final hits = <String>{};
+        if (enableFilter && tagFilter) {
+          hits.addAll(await VideoTagFilter.matchAny(bvids, zoneRegExp));
+        }
+        if (GlobalBanFilter.enabled) {
+          hits.addAll(await VideoTagFilter.matchAny(bvids, GlobalBanFilter.regExp));
+        }
         if (hits.isNotEmpty) {
           list.removeWhere((e) => hits.contains(e.bvid));
         }
@@ -249,6 +265,10 @@ abstract final class VideoHttp {
   /// 分区关键词这里只按二级分区名（tname）判断，标签级判断见 [_dropByTags]。
   static bool _filterHotAndRank(dynamic i) {
     if (GlobalData().blackMids.contains(i['owner']['mid'])) return false;
+    if (GlobalBanFilter.matches(i['title'] as String?) ||
+        GlobalBanFilter.matches(i['tname'] as String?)) {
+      return false;
+    }
     if (RecommendFilter.filterTitle(i['title'])) return false;
     if (RecommendFilter.filterLikeRatio(i['stat']['like'], i['stat']['view'])) {
       return false;
@@ -270,11 +290,21 @@ abstract final class VideoHttp {
     List<String> pending,
   ) async {
     if (pending.isEmpty) return;
-    final hits = await VideoTagFilter.matchAny(
-      pending,
-      zoneRegExp,
-      maxConcurrency: 8,
-    );
+    final hits = <String>{};
+    if (enableFilter && tagFilter) {
+      hits.addAll(
+        await VideoTagFilter.matchAny(pending, zoneRegExp, maxConcurrency: 8),
+      );
+    }
+    if (GlobalBanFilter.enabled) {
+      hits.addAll(
+        await VideoTagFilter.matchAny(
+          pending,
+          GlobalBanFilter.regExp,
+          maxConcurrency: 8,
+        ),
+      );
+    }
     if (hits.isEmpty) return;
     list.removeWhere((e) {
       final bvid = e.bvid;
@@ -298,7 +328,7 @@ abstract final class VideoHttp {
         if (!_filterHotAndRank(i)) continue;
         final videoItem = HotVideoItemModel.fromJson(i);
         list.add(videoItem);
-        if (enableFilter && tagFilter) {
+        if ((enableFilter && tagFilter) || GlobalBanFilter.enabled) {
           final bvid = videoItem.bvid;
           if (bvid != null && bvid.isNotEmpty) pending.add(bvid);
         }
@@ -503,6 +533,14 @@ abstract final class VideoHttp {
       final list = RecommendFilter.applyFilterToRelatedVideos
           ? items?.where((i) => !RecommendFilter.filterAll(i)).toList()
           : items?.toList();
+      // 全站屏蔽不受「相关推荐过滤」开关影响，命中即隐藏
+      if (GlobalBanFilter.enabled && list != null) {
+        list.removeWhere(
+          (i) =>
+              GlobalBanFilter.matches(i.title) ||
+              GlobalBanFilter.matches(i.tname),
+        );
+      }
       return Success(list);
     } else {
       return Error(res.data['message']);
@@ -1067,7 +1105,7 @@ abstract final class VideoHttp {
         if (!_filterHotAndRank(i)) continue;
         final videoItem = HotVideoItemModel.fromJson(i);
         list.add(videoItem);
-        if (enableFilter && tagFilter) {
+        if ((enableFilter && tagFilter) || GlobalBanFilter.enabled) {
           final bvid = videoItem.bvid;
           if (bvid != null && bvid.isNotEmpty) pending.add(bvid);
         }
@@ -1194,10 +1232,26 @@ abstract final class VideoHttp {
       ),
     );
     if (res.data['code'] == 0) {
-      return Success(PopularSeriesOneData.fromJson(res.data['data']));
+      final data = PopularSeriesOneData.fromJson(res.data['data']);
+      data.list = _dropGlobalHot(data.list);
+      return Success(data);
     } else {
       return Error(res.data['message']);
     }
+  }
+
+  /// 全站屏蔽：按标题/分区名过滤 HotVideoItemModel 列表（每周必看、入站必刷）
+  static List<HotVideoItemModel>? _dropGlobalHot(
+    List<HotVideoItemModel>? list,
+  ) {
+    if (list == null || !GlobalBanFilter.enabled) return list;
+    return list
+        .where(
+          (e) =>
+              !GlobalBanFilter.matches(e.title) &&
+              !GlobalBanFilter.matches(e.tname),
+        )
+        .toList();
   }
 
   static Future<LoadingState<PopularPreciousData>> popularPrecious({
@@ -1219,7 +1273,9 @@ abstract final class VideoHttp {
       ),
     );
     if (res.data['code'] == 0) {
-      return Success(PopularPreciousData.fromJson(res.data['data']));
+      final data = PopularPreciousData.fromJson(res.data['data']);
+      data.list = _dropGlobalHot(data.list);
+      return Success(data);
     } else {
       return Error(res.data['message']);
     }

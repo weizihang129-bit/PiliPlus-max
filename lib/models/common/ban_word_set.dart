@@ -2,19 +2,30 @@ import 'dart:convert';
 
 /// 关键词过滤规则集：普通词按字面量匹配，正则按用户原样匹配。
 ///
-/// 存储为 JSON：`{"v":2,"plain":["1.5万","C++"],"regex":["^\\d{4,}$"]}`
+/// 存储为 JSON：`{"v":3,"plain":["1.5万","C++"],"regex":["^\\d{4,}$"],
+/// "globalPlain":["原神"],"globalRegex":[]}`
+/// `globalPlain` / `globalRegex` 是 `plain` / `regex` 的子集：带「全站屏蔽」标记的词。
+/// v2 数据没有这两个字段，读进来为空，行为与旧版完全一致。
 /// 旧数据（`a|b|c` 单串）通过 [BanWordSet.fromLegacy] 一次性迁移。
 class BanWordSet {
-  const BanWordSet({this.plain = const [], this.regex = const []});
+  const BanWordSet({
+    this.plain = const [],
+    this.regex = const [],
+    this.globalPlain = const [],
+    this.globalRegex = const [],
+  });
 
   final List<String> plain;
   final List<String> regex;
+  final List<String> globalPlain;
+  final List<String> globalRegex;
 
-  static const _version = 2;
+  static const _version = 3;
   static const empty = BanWordSet();
 
   bool get isEmpty => plain.isEmpty && regex.isEmpty;
   int get length => plain.length + regex.length;
+  bool get hasGlobal => globalPlain.isNotEmpty || globalRegex.isNotEmpty;
 
   factory BanWordSet.decodeV2(String? raw) {
     if (raw == null || raw.isEmpty) return empty;
@@ -28,7 +39,21 @@ class BanWordSet {
               .where((e) => e.isNotEmpty)
               .toList(growable: false) ??
           const [];
-      return BanWordSet(plain: read('plain'), regex: read('regex'));
+      final plain = read('plain');
+      final regex = read('regex');
+      // 全站标记必须是词库里存在的词；脏数据（词已删、标记还在）直接丢掉
+      final globalPlain = read(
+        'globalPlain',
+      ).where(plain.contains).toList(growable: false);
+      final globalRegex = read(
+        'globalRegex',
+      ).where(regex.contains).toList(growable: false);
+      return BanWordSet(
+        plain: plain,
+        regex: regex,
+        globalPlain: globalPlain,
+        globalRegex: globalRegex,
+      );
     } catch (_) {
       return empty;
     }
@@ -52,7 +77,13 @@ class BanWordSet {
     return BanWordSet(regex: [s]);
   }
 
-  String encode() => jsonEncode({'v': _version, 'plain': plain, 'regex': regex});
+  String encode() => jsonEncode({
+    'v': _version,
+    'plain': plain,
+    'regex': regex,
+    'globalPlain': globalPlain,
+    'globalRegex': globalRegex,
+  });
 
   /// 运行时 RegExp。[invalid] 会收集语法有误、被跳过的正则，供 UI 提示。
   ///
@@ -76,8 +107,17 @@ class BanWordSet {
     return RegExp(parts.join('|'), caseSensitive: false);
   }
 
-  BanWordSet copyWith({List<String>? plain, List<String>? regex}) =>
-      BanWordSet(plain: plain ?? this.plain, regex: regex ?? this.regex);
+  BanWordSet copyWith({
+    List<String>? plain,
+    List<String>? regex,
+    List<String>? globalPlain,
+    List<String>? globalRegex,
+  }) => BanWordSet(
+    plain: plain ?? this.plain,
+    regex: regex ?? this.regex,
+    globalPlain: globalPlain ?? this.globalPlain,
+    globalRegex: globalRegex ?? this.globalRegex,
+  );
 
   // 仅在「括号 / 字符类都闭合」时才按顶层 | 拆分，否则返回 null
   static List<String>? _splitTopLevel(String s) {

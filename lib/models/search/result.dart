@@ -7,6 +7,7 @@ import 'package:PiliPlus/models/search/search_esports.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/em.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
+import 'package:PiliPlus/utils/global_ban_filter.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/parse_int.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -32,6 +33,11 @@ class SearchVideoData extends SearchNumData<SearchVideoItemModel> {
     list = (json['result'] as List?)
         ?.whereNotBlocked((e) => e['mid'])
         .map((e) => SearchVideoItemModel.fromJson(e))
+        .where(
+          (e) =>
+              !GlobalBanFilter.matches(e.title) &&
+              !GlobalBanFilter.matches(e.tag),
+        )
         .toList();
   }
 
@@ -49,6 +55,11 @@ class SearchVideoData extends SearchNumData<SearchVideoItemModel> {
             list = (item['data'] as List?)
                 ?.whereNotBlocked((e) => e['mid'])
                 .map((e) => SearchVideoItemModel.fromJson(e))
+                .where(
+                  (e) =>
+                      !GlobalBanFilter.matches(e.title) &&
+                      !GlobalBanFilter.matches(e.tag),
+                )
                 .toList();
           case 'bili_user':
             if (item['data'] case List users when users.isNotEmpty) {

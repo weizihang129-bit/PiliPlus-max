@@ -27,6 +27,7 @@ List<SettingsModel> get banSettings => [
       RecommendFilter.enableFilter = value.pattern.isNotEmpty;
     },
     banScope: '推荐、热门、分区、相关视频',
+    supportGlobal: true,
   ),
   getBanWordModel(
     title: '分区关键词过滤',
@@ -36,6 +37,7 @@ List<SettingsModel> get banSettings => [
       VideoHttp.enableFilter = value.pattern.isNotEmpty;
     },
     banScope: 'App推荐（主标签+全部标签）、热门、分区',
+    supportGlobal: true,
   ),
   SwitchModel(
     title: '分区关键词也匹配视频标签',

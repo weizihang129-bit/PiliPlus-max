@@ -8,6 +8,7 @@ import 'package:PiliPlus/models/model_avatar.dart';
 import 'package:PiliPlus/models/model_owner.dart';
 import 'package:PiliPlus/models_new/live/live_feed_index/watched_show.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
+import 'package:PiliPlus/utils/global_ban_filter.dart';
 import 'package:PiliPlus/utils/parse_bool.dart';
 import 'package:PiliPlus/utils/parse_int.dart';
 import 'package:PiliPlus/utils/parse_string.dart';
@@ -68,6 +69,13 @@ class DynamicsDataModel {
                 item.modules.moduleDynamic?.additional?.type ==
                     'ADDITIONAL_TYPE_GOODS')) {
           continue;
+        }
+        // 全站屏蔽：动态正文 / 转发原文 / 视频标题命中即隐藏
+        if (GlobalBanFilter.enabled) {
+          if (item.orig case final orig?) {
+            if (GlobalBanFilter.matches(_getMatchText(orig))) continue;
+          }
+          if (GlobalBanFilter.matches(_getMatchText(item))) continue;
         }
         if (enableFilter) {
           if (item.orig case final orig?) {

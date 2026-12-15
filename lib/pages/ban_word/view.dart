@@ -6,7 +6,7 @@ import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
 import 'package:PiliPlus/models/common/ban_word_set.dart';
 import 'package:PiliPlus/models/common/ban_word_store.dart';
 import 'package:PiliPlus/pages/ban_word/ban_word_args.dart';
-import 'package:PiliPlus/pages/search/widgets/search_text.dart';
+import 'package:PiliPlus/utils/global_ban_filter.dart';
 import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -31,6 +31,9 @@ class _BanWordPageState extends State<BanWordPage> {
 
   List<String> _plain = <String>[];
   List<String> _regex = <String>[];
+  /// 「全站屏蔽」标记，必须是 _plain / _regex 中存在的词
+  List<String> _globalPlain = <String>[];
+  List<String> _globalRegex = <String>[];
 
   int get _count => _plain.length + _regex.length;
 
@@ -42,6 +45,8 @@ class _BanWordPageState extends State<BanWordPage> {
       final set = BanWordStore.load(args.key);
       _plain = List<String>.of(set.plain);
       _regex = List<String>.of(set.regex);
+      _globalPlain = List<String>.of(set.globalPlain);
+      _globalRegex = List<String>.of(set.globalRegex);
     }
   }
 
@@ -52,10 +57,20 @@ class _BanWordPageState extends State<BanWordPage> {
   bool _commit() {
     final args = _args;
     if (args == null) return false;
-    final set = BanWordSet(plain: _plain, regex: _regex);
+    final set = BanWordSet(
+      plain: _plain,
+      regex: _regex,
+      globalPlain: _globalPlain
+          .where(_plain.contains)
+          .toList(growable: false),
+      globalRegex: _globalRegex
+          .where(_regex.contains)
+          .toList(growable: false),
+    );
     final invalid = <String>[];
     final regExp = set.buildRegExp(invalid: invalid);
     BanWordStore.save(args.key, set);
+    GlobalBanFilter.reload();
     args.onChanged(regExp);
     setState(() {});
     if (invalid.isNotEmpty) {
@@ -72,25 +87,42 @@ class _BanWordPageState extends State<BanWordPage> {
     );
     if (!ok) return;
     (isRegex ? _regex : _plain).remove(word);
+    (isRegex ? _globalRegex : _globalPlain).remove(word);
     _commit();
   }
 
-  Future<void> _onEdit(String word, {required bool isRegex}) async {
+  Future<void> _onEdit(
+    String word, {
+    required bool isRegex,
+    bool isGlobal = false,
+  }) async {
     final args = _args;
     if (args == null) return;
-    final result = await _showEditor(init: word, isRegex: isRegex, isEdit: true);
+    final result = await _showEditor(
+      init: word,
+      isRegex: isRegex,
+      isGlobal: isGlobal,
+      isEdit: true,
+    );
     if (result == null) return;
-    final (text, regexMode) = result;
+    final (text, regexMode, globalMode) = result;
     (isRegex ? _regex : _plain).remove(word);
+    (isRegex ? _globalRegex : _globalPlain).remove(word);
     final target = regexMode ? _regex : _plain;
+    final gTarget = regexMode ? _globalRegex : _globalPlain;
     if (!target.contains(text)) target.add(text);
+    if (globalMode) {
+      if (!gTarget.contains(text)) gTarget.add(text);
+    } else {
+      gTarget.remove(text);
+    }
     _commit();
   }
 
   Future<void> _onAdd() async {
     final result = await _showEditor(isRegex: false);
     if (result == null) return;
-    final (text, regexMode) = result;
+    final (text, regexMode, globalMode) = result;
     final target = regexMode ? _regex : _plain;
     if (target.contains(text)) {
       SmartDialog.showToast('该规则已存在');
@@ -102,6 +134,9 @@ class _BanWordPageState extends State<BanWordPage> {
       return;
     }
     target.add(text);
+    if (globalMode) {
+      (regexMode ? _globalRegex : _globalPlain).add(text);
+    }
     _commit();
   }
 
@@ -114,6 +149,8 @@ class _BanWordPageState extends State<BanWordPage> {
     if (!ok) return;
     _plain.clear();
     _regex.clear();
+    _globalPlain.clear();
+    _globalRegex.clear();
     _commit();
   }
 
@@ -167,6 +204,8 @@ class _BanWordPageState extends State<BanWordPage> {
                 return;
               }
               _regex = valid.toSet().toList();
+              // 词被删了，全站标记同步清掉；留下的正则保留原标记
+              _globalRegex = _globalRegex.where(_regex.contains).toList();
               _commit();
               Get.back(result: true);
             },
@@ -178,18 +217,20 @@ class _BanWordPageState extends State<BanWordPage> {
     if (saved == true) SmartDialog.showToast('已保存');
   }
 
-  /// 底部升起的输入面板；返回 (内容, 是否正则)，取消返回 null
-  Future<(String, bool)?> _showEditor({
+  /// 底部升起的输入面板；返回 (内容, 是否正则, 是否全站)，取消返回 null
+  Future<(String, bool, bool)?> _showEditor({
     String init = '',
     required bool isRegex,
+    bool isGlobal = false,
     bool isEdit = false,
   }) {
     final args = _args;
     if (args == null) return Future.value(null);
     final controller = TextEditingController(text: init);
     var regexMode = isRegex;
+    var globalMode = args.supportGlobal && isGlobal;
 
-    return showModalBottomSheet<(String, bool)>(
+    return showModalBottomSheet<(String, bool, bool)>(
       context: context,
       enableDrag: false,
       useSafeArea: true,
@@ -267,6 +308,92 @@ class _BanWordPageState extends State<BanWordPage> {
                     ),
                     onChanged: (v) => setSheetState(() => regexMode = v),
                   ),
+                  if (args.supportGlobal) ...[
+                    const SizedBox(height: 4),
+                    SizedBox(
+                      width: double.infinity,
+                      child: globalMode
+                          ? FilledButton(
+                              onPressed: () => setSheetState(
+                                () => globalMode = !globalMode,
+                              ),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: theme.colorScheme.error,
+                                foregroundColor: theme.colorScheme.onError,
+                                minimumSize: const Size.fromHeight(44),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                                shape: const RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.all(
+                                    Radius.circular(22),
+                                  ),
+                                ),
+                              ),
+                              child: const Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.public, size: 19),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    '全站屏蔽 · 已开启',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : OutlinedButton(
+                              onPressed: () => setSheetState(
+                                () => globalMode = !globalMode,
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor:
+                                    theme.colorScheme.onSurfaceVariant,
+                                side: BorderSide(
+                                  color: theme.colorScheme.outlineVariant,
+                                ),
+                                minimumSize: const Size.fromHeight(44),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                                shape: const RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.all(
+                                    Radius.circular(22),
+                                  ),
+                                ),
+                              ),
+                              child: const Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.public_off, size: 19),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    '全站屏蔽 · 未开启',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                    ),
+                    const SizedBox(height: 8),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Text(
+                        '开启后，该词在 UP 主主页、动态、每周必看、首页、搜索等所有刷视频的地方都会被完全屏蔽',
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.5,
+                          color: theme.colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 4),
                   FilledButton.tonal(
                     onPressed: () {
@@ -286,7 +413,7 @@ class _BanWordPageState extends State<BanWordPage> {
                           return;
                         }
                       }
-                      Navigator.pop(context, (word, regexMode));
+                      Navigator.pop(context, (word, regexMode, globalMode));
                     },
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -407,6 +534,7 @@ class _BanWordPageState extends State<BanWordPage> {
                     e,
                     maxChipWidth,
                     isRegex: false,
+                    isGlobal: _globalPlain.contains(e),
                   ),
                 ),
                 ..._regex.map(
@@ -415,6 +543,7 @@ class _BanWordPageState extends State<BanWordPage> {
                     e,
                     maxChipWidth,
                     isRegex: true,
+                    isGlobal: _globalRegex.contains(e),
                   ),
                 ),
               ],
@@ -444,20 +573,74 @@ class _BanWordPageState extends State<BanWordPage> {
     String word,
     double maxWidth, {
     required bool isRegex,
+    required bool isGlobal,
   }) {
+    final radius = BorderRadius.circular(26);
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
-      child: SearchText(
-        text: word,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        fontSize: 16,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-        borderRadius: BorderRadius.circular(26),
-        bgColor: isRegex ? theme.colorScheme.secondaryContainer : null,
-        textColor: isRegex ? theme.colorScheme.onSecondaryContainer : null,
-        onTap: (_) => _onDelete(word, isRegex: isRegex),
-        onLongPress: (_) => _onEdit(word, isRegex: isRegex),
+      child: Material(
+        color: isRegex
+            ? theme.colorScheme.secondaryContainer
+            : theme.colorScheme.onInverseSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          // 全站词：红框 + 红色「全站」标
+          side: isGlobal
+              ? BorderSide(color: theme.colorScheme.error, width: 1.5)
+              : BorderSide.none,
+        ),
+        child: InkWell(
+          onTap: () => _onDelete(word, isRegex: isRegex),
+          onLongPress: () =>
+              _onEdit(word, isRegex: isRegex, isGlobal: isGlobal),
+          borderRadius: radius,
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: isGlobal ? 14 : 18,
+              vertical: 10,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    word,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: isRegex
+                          ? theme.colorScheme.onSecondaryContainer
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                if (isGlobal) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.error,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      '全站',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        height: 1.4,
+                        color: theme.colorScheme.onError,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

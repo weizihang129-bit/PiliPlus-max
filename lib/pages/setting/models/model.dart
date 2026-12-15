@@ -212,6 +212,7 @@ SettingsModel getBanWordModel({
   required String key,
   required ValueChanged<RegExp> onChanged,
   String? banScope,
+  bool supportGlobal = false,
 }) {
   return NormalModel(
     leading: const Icon(Icons.filter_alt_outlined),
@@ -234,6 +235,7 @@ SettingsModel getBanWordModel({
           key: key,
           onChanged: onChanged,
           scope: banScope,
+          supportGlobal: supportGlobal,
         ),
       );
       setState();

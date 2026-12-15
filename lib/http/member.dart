@@ -33,6 +33,7 @@ import 'package:PiliPlus/models_new/space/space_shop/data.dart';
 import 'package:PiliPlus/models_new/upower_rank/data.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/app_sign.dart';
+import 'package:PiliPlus/utils/global_ban_filter.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:PiliPlus/utils/wbi_sign.dart';
 import 'package:dio/dio.dart';
@@ -160,7 +161,14 @@ abstract final class MemberHttp {
       ),
     );
     if (res.data['code'] == 0) {
-      return Success(SpaceArchiveData.fromJson(res.data['data']));
+      final data = SpaceArchiveData.fromJson(res.data['data']);
+      // 全站屏蔽：UP 主主页投稿按标题过滤
+      if (GlobalBanFilter.enabled && data.item != null) {
+        data.item = data.item!
+            .where((e) => !GlobalBanFilter.matches(e.title))
+            .toList();
+      }
+      return Success(data);
     } else {
       return Error(res.data['message']);
     }
@@ -394,7 +402,15 @@ abstract final class MemberHttp {
       ),
     );
     if (res.data['code'] == 0) {
-      return Success(SearchArchiveData.fromJson(res.data['data']));
+      final data = SearchArchiveData.fromJson(res.data['data']);
+      // 全站屏蔽：UP 主主页网页版投稿按标题过滤
+      final vlist = data.list?.vlist;
+      if (GlobalBanFilter.enabled && vlist != null) {
+        data.list!.vlist = vlist
+            .where((e) => !GlobalBanFilter.matches(e.title))
+            .toList();
+      }
+      return Success(data);
     } else {
       return Error(errorMsg[res.data['code']] ?? res.data['message']);
     }

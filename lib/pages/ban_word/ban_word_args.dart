@@ -12,6 +12,10 @@ class BanWordArgs {
   /// 作用域说明，如「推荐、热门、分区、相关视频」
   final String? scope;
 
+  /// 是否显示「全站屏蔽」按钮（仅标题、分区两页为 true；
+  /// 评论、动态两页原本就只作用于各自场景，不显示）
+  final bool supportGlobal;
+
   /// 添加按钮与弹层标题文案
   final String addLabel;
   final String emptyTitle;
@@ -29,6 +33,7 @@ class BanWordArgs {
     required this.key,
     required this.onChanged,
     this.scope,
+    this.supportGlobal = false,
     this.addLabel = '添加关键词',
     this.emptyTitle = '还未添加关键词',
     this.emptyDesc = '添加后，包含该关键词的内容将不再展示',
