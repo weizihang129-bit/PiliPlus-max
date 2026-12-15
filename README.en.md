@@ -45,7 +45,7 @@ Upstream keeps code paths for five platforms; **this repository only builds and 
 
 ## What this fork changes
 
-Four areas: blocking and filtering, dynamics notifications, ranking feeds, and the playback window. Everything else is upstream.
+Five areas: blocking and filtering, dynamics notifications, ranking feeds, AI summaries, and the playback window plus UI interaction. Everything else is upstream.
 
 ### Blocking and filtering
 
@@ -54,6 +54,8 @@ Four areas: blocking and filtering, dynamics notifications, ranking feeds, and t
 - [x] The comment level filter blocks whenever the user level cannot be resolved — less content rather than leaked content
 - [x] Danmaku blocking uses capsule chips: tap to delete, long-press to edit, add from a full-width bar
 - [x] Popular and ranking feeds only return a second-level category name with no tags, so keyword filtering fetches video tags again (`?bvid=`; `aid` no longer works), 8 requests in flight
+- [x] Site-wide blocking: rules from the title and category libraries can be merged into one global rule set that applies to recommend, popular, rankings, related videos, weekly must-watch, must-watch-on-entry, search, creator submissions and dynamics; it outranks the "followed creators are exempt" rule, and the input turns red with a "全站" badge when active
+- [x] Search filtering parses the missing fields: `SearchVideoItemModel` now reads `tag` and the category name (`typename` / `tname` as fallback), so general and video search check title, category and tag alike
 - [x] Configuration migration: all existing storage keys are reused, so upgrades keep old settings and migrate to the new rule format on first read
 
 ### Dynamics notifications (tab badge / avatar dot / sidebar dots)
@@ -78,6 +80,14 @@ Four areas: blocking and filtering, dynamics notifications, ranking feeds, and t
 - [x] Audio tracks are probed one by one: `baseUrl` and `backupUrl[0]` mostly return 404 (mcdn and edge mirrors), and only the mirror object storage answers 206; the smallest track is `id=30216` at 64 kbps, about 14 MB for 30 minutes
 - [x] Settings: master switch, endpoint, API key, summary model, transcription model, Wi-Fi only, test connection, clear cache — **all off by default**, so behaviour matches upstream until enabled
 - [x] Layered fallback messages for long videos without subtitles, a missing API key, and mobile networks; failures are never silent
+- [x] The AI summary tab can be shown on demand: by default it stays as upstream; when enabled it appears only after tapping the AI icon or opening the tab, the flag lives with the video detail controller, and tapping the icon does not trigger a second request
+
+### UI interaction (pull-to-refresh animations)
+
+- [x] 11 custom pull-to-refresh animations (default ring plus A–F / H–K / random), all drawn with `CustomPainter`, no third-party dependency
+- [x] Settings → Extra settings → "Pull-to-refresh animation" picks one with an instant preview; the indicator settles over 420 ms when refresh completes
+- [x] The glow is blurred in `glowColor` underneath a sharp body; bright neon styles get a 49 dp dark glass disc so they stay readable on light pages and covers
+- [x] The settings preview is enlarged to 176 dp, follows the current theme, and replays when the style changes
 
 ### Mini window (native)
 
