@@ -36,7 +36,8 @@ class SearchVideoData extends SearchNumData<SearchVideoItemModel> {
         .where(
           (e) =>
               !GlobalBanFilter.matches(e.title) &&
-              !GlobalBanFilter.matches(e.tag),
+              !GlobalBanFilter.matches(e.tag) &&
+              !GlobalBanFilter.matches(e.tname),
         )
         .toList();
   }
@@ -58,7 +59,8 @@ class SearchVideoData extends SearchNumData<SearchVideoItemModel> {
                 .where(
                   (e) =>
                       !GlobalBanFilter.matches(e.title) &&
-                      !GlobalBanFilter.matches(e.tag),
+                      !GlobalBanFilter.matches(e.tag) &&
+                      !GlobalBanFilter.matches(e.tname),
                 )
                 .toList();
           case 'bili_user':
@@ -198,6 +200,7 @@ class SearchVideoItemModel extends HorizontalVideoModel {
   int? id;
   String? arcurl;
   String? tag;
+  String? tname;
   int? ctime;
 
   @override
@@ -206,6 +209,8 @@ class SearchVideoItemModel extends HorizontalVideoModel {
   SearchVideoItemModel.fromJson(Map<String, dynamic> json) {
     id = json['id'];
     arcurl = json['arcurl'];
+    tag = json['tag'] as String?;
+    tname = (json['typename'] ?? json['tname']) as String?;
     aid = json['aid'];
     bvid = json['bvid'];
     titleList = Em.regTitle(json['title']);
