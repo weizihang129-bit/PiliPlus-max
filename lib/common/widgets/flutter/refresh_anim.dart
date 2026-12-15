@@ -230,22 +230,47 @@ class _Cv {
   }
 
   void fillRect(double x, double y, double w, double h) {
-    c.drawRect(Rect.fromLTWH(x, y, w, h), _paint(fillStyle, isStroke: false));
+    path = Path()..addRect(Rect.fromLTWH(x, y, w, h));
+    _emit(fillStyle, isStroke: false);
   }
 
   void fill() {
-    c.drawPath(path, _paint(fillStyle, isStroke: false));
+    _emit(fillStyle, isStroke: false);
   }
 
   void stroke() {
-    final p = _paint(strokeStyle, isStroke: true);
+    _emit(strokeStyle, isStroke: true);
+  }
+
+  /// 先画柔光晕（只用 glowColor 的模糊副本），再画清晰的实体；
+  /// 对应网页预览里 Canvas 2D 的 shadowColor / shadowBlur：
+  /// 阴影在外发光，本体保持锐利。此前把 blur 直接加在本体上导致整体发虚发淡。
+  void _emit(Object style, {required bool isStroke}) {
+    if (blur > 0 && glowColor.a > 0) {
+      final halo = Paint()
+        ..isAntiAlias = true
+        ..color = glowColor.withValues(alpha: _cl(glowColor.a * ga, 0, 1));
+      if (isStroke) {
+        halo
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = lineWidth
+          ..strokeCap = lineCap
+          ..strokeJoin = lineJoin;
+      }
+      halo.maskFilter = ui.MaskFilter.blur(ui.BlurStyle.normal, blur * 0.5);
+      _drawPath(path, halo);
+    }
+    _drawPath(path, _paint(style, isStroke: isStroke));
+  }
+
+  void _drawPath(Path p, Paint paint) {
     if (dash.isEmpty) {
-      c.drawPath(path, p);
+      c.drawPath(p, paint);
       return;
     }
     final pat = dash;
     final n = pat.length;
-    for (final metric in path.computeMetrics()) {
+    for (final metric in p.computeMetrics()) {
       double d = 0;
       int i = 0;
       while (d < metric.length) {
@@ -254,7 +279,7 @@ class _Cv {
         if (onLen > 0) {
           final end = math.min(d + onLen, metric.length);
           if (end > d) {
-            c.drawPath(metric.extractPath(d, end), p);
+            c.drawPath(metric.extractPath(d, end), paint);
           }
         }
         if (onLen + offLen <= 0) break;
@@ -288,13 +313,11 @@ class _Cv {
       p.color = style.withValues(alpha: _cl(style.a * ga, 0, 1));
     }
     if (isStroke) {
-      p.style = PaintingStyle.stroke;
-      p.strokeWidth = lineWidth;
-      p.strokeCap = lineCap;
-      p.strokeJoin = lineJoin;
-    }
-    if (blur > 0) {
-      p.maskFilter = ui.MaskFilter.blur(ui.BlurStyle.normal, blur * 0.5);
+      p
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = lineWidth
+        ..strokeCap = lineCap
+        ..strokeJoin = lineJoin;
     }
     return p;
   }
@@ -473,8 +496,37 @@ class RefreshAnimPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final double s = size.shortestSide / 49.0;
     if (s <= 0.001 || style <= 0) return;
-    canvas.save();
-    canvas.translate(size.width / 2, size.height / 2);
+    canvas
+      ..save()
+      ..translate(size.width / 2, size.height / 2);
+    // 深色玻璃圆托：动画多为亮色霓虹/光晕，浮在浅色页面或浅色视频封面上会被吃掉，
+    // 加一层深色圆底后在任何内容上都保持清晰，也与原版白色圆盘指示器占位一致。
+    final double badgeA = phase == RefreshAnimPhase.pull
+        ? _easeOutCubic(_cl(progress / 0.28, 0, 1))
+        : 1.0;
+    if (badgeA > 0.004) {
+      final double rr = size.shortestSide / 2 - 0.6;
+      final sh = Paint()
+        ..color = Color.fromARGB((0.34 * 255 * badgeA).round(), 0, 0, 0)
+        ..maskFilter = const ui.MaskFilter.blur(ui.BlurStyle.normal, 3.4);
+      canvas.drawCircle(const Offset(0, 1.6), rr - 0.8, sh);
+      final bg = Paint()
+        ..shader = ui.Gradient.radial(
+          Offset(0, -rr * 0.35),
+          rr * 1.35,
+          <Color>[
+            Color.fromARGB((242 * badgeA).round(), 0x24, 0x2D, 0x3C),
+            Color.fromARGB((248 * badgeA).round(), 0x0B, 0x0F, 0x16),
+          ],
+          const <double>[0, 1],
+        );
+      canvas.drawCircle(Offset.zero, rr, bg);
+      final rim = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.9
+        ..color = Color.fromARGB((46 * badgeA).round(), 255, 255, 255);
+      canvas.drawCircle(Offset.zero, rr - 0.45, rim);
+    }
     canvas.scale(s, s);
     final cv = _Cv(canvas);
     final st = _St(phase, _cl(progress, 0, 1), _cl(doneP, 0, 1), refreshT);

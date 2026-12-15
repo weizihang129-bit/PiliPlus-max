@@ -100,6 +100,7 @@ class _PreviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final outline = colorScheme.outline;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
       decoration: BoxDecoration(
@@ -109,17 +110,19 @@ class _PreviewCard extends StatelessWidget {
       child: Column(
         children: [
           Container(
-            height: 168,
+            height: 192,
             width: double.infinity,
             decoration: BoxDecoration(
-              color: const Color(0xFF11161B),
+              color: isDark
+                  ? const Color(0xFF0F141B)
+                  : const Color(0xFFE8ECF2),
               borderRadius: BorderRadius.circular(12),
             ),
             alignment: Alignment.center,
             child: SizedBox(
-              width: 150,
-              height: 150,
-              child: _PreviewStage(style: style),
+              width: 176,
+              height: 176,
+              child: _PreviewStage(key: ValueKey(style), style: style),
             ),
           ),
           const SizedBox(height: 10),
@@ -141,7 +144,7 @@ class _PreviewCard extends StatelessWidget {
 
 /// 设置页顶部的循环预览：下拉 → 阈值 → 刷新 → 完成，3.6 秒一轮
 class _PreviewStage extends StatefulWidget {
-  const _PreviewStage({required this.style});
+  const _PreviewStage({super.key, required this.style});
 
   final int style;
 
