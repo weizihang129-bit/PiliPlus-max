@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/main_layout.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
+import 'package:PiliPlus/common/widgets/theme_skin_bottom_bar.dart';
 import 'package:PiliPlus/models/common/nav_bar_config.dart';
 import 'package:PiliPlus/pages/home/view.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
@@ -17,6 +18,7 @@ import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/mobile_observer.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/theme_skin_utils.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -151,7 +153,14 @@ class _MainAppState extends PopScopeState<MainApp>
   Widget? get _bottomNav {
     Widget? bottomNav;
     if (_mainController.navigationBars.length > 1) {
-      if (_mainController.floatingNavBar) {
+      final skin = ThemeSkinUtils.current;
+      if (skin != null) {
+        // 主题装扮：插画底栏 + 取自插画的圆形图标
+        bottomNav = ThemeSkinBottomBar(
+          skin: skin,
+          controller: _mainController,
+        );
+      } else if (_mainController.floatingNavBar) {
         bottomNav = Obx(
           () => FloatingNavigationBar(
             onDestinationSelected: _mainController.setIndex,
@@ -359,11 +368,62 @@ class _MainAppState extends PopScopeState<MainApp>
       padding = .only(top: _padding.top, right: _padding.right);
     }
 
+    Widget body = Padding(padding: padding, child: child);
+    final skin = ThemeSkinUtils.current;
+    if (skin != null &&
+        !_mainController.useSideBar &&
+        MediaQuery.isPortraitOf(context)) {
+      // 主题装扮：顶栏插画铺到状态栏后面，仅首页选中时显示
+      body = Stack(
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: Obx(() {
+              final homeIndex = _mainController.navigationBars.indexOf(
+                NavigationBarType.home,
+              );
+              if (homeIndex == -1 ||
+                  _mainController.selectedIndex.value != homeIndex) {
+                return const SizedBox.shrink();
+              }
+              return IgnorePointer(
+                child: Column(
+                  children: [
+                    Image.asset(
+                      skin.headBg,
+                      height: padding.top + Style.topBarHeight,
+                      width: double.infinity,
+                      fit: BoxFit.fill,
+                      filterQuality: FilterQuality.medium,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                    Image.asset(
+                      skin.headTabBg,
+                      height: 46,
+                      width: double.infinity,
+                      fit: BoxFit.fill,
+                      filterQuality: FilterQuality.medium,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ),
+          Positioned.fill(child: body),
+        ],
+      );
+    }
+
     child = Material(
       child: MainLayout(
         sideBar: sideBar,
         bottomNav: bottomNav,
-        body: Padding(padding: padding, child: child),
+        body: body,
       ),
     );
 

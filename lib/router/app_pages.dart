@@ -64,6 +64,7 @@ import 'package:PiliPlus/pages/setting/pages/logs.dart';
 import 'package:PiliPlus/pages/setting/pages/play_speed_set.dart';
 import 'package:PiliPlus/pages/setting/pages/refresh_anim_set.dart';
 import 'package:PiliPlus/pages/setting/pages/reply_level_shield.dart';
+import 'package:PiliPlus/pages/setting/pages/theme_skin_select.dart';
 import 'package:PiliPlus/pages/setting/view.dart';
 import 'package:PiliPlus/pages/settings_search/view.dart';
 import 'package:PiliPlus/pages/space_setting/view.dart';
@@ -124,6 +125,7 @@ class Routes {
     GetPage(name: '/blackListPage', page: () => const BlackListPage()),
     GetPage(name: '/colorSetting', page: () => const ColorSelectPage()),
     GetPage(name: '/fontSetting', page: () => const FontSettingPage()),
+    GetPage(name: '/themeSkin', page: () => const ThemeSkinSelectPage()),
     // 屏幕帧率
     GetPage(name: '/displayModeSetting', page: () => const SetDisplayMode()),
     //

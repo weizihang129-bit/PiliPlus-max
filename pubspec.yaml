@@ -17,7 +17,7 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
 # update when release
-version: 2.2.1+2026120759
+version: 2.2.1+2026120760
 
 environment:
   sdk: ">=3.13.0"
@@ -271,6 +271,19 @@ flutter:
     - path: assets/images/live/
     - path: assets/images/paycoins/
     - path: assets/shaders/
+    - path: assets/theme_skins/
+    - path: assets/theme_skins/xingye/
+    - path: assets/theme_skins/bohe/
+    - path: assets/theme_skins/chuxue/
+    - path: assets/theme_skins/nuanyang/
+    - path: assets/theme_skins/wanxia/
+    - path: assets/theme_skins/haifeng/
+    - path: assets/theme_skins/ziyue/
+    - path: assets/theme_skins/moye/
+    - path: assets/theme_skins/feibai/
+    - path: assets/theme_skins/xiaguang/
+    - path: assets/theme_skins/zhongxia/
+    - path: assets/theme_skins/nuanju/
 
   fonts:
     - family: digital_id_num

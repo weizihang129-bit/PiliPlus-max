@@ -1,0 +1,20 @@
+{
+  "id": "ziyue",
+  "name": "紫夜奇谭",
+  "en": "Violet Nocturne",
+  "color_mode": "dark",
+  "color": "#f3efff",
+  "color_second_page": "#171129",
+  "card_color": "rgba(255,255,255,.09)",
+  "sub_color": "rgba(232,224,255,.64)",
+  "tail_color": "#cdc2f2",
+  "tail_color_selected": "#cf9dff",
+  "tail_icon_mode": "img",
+  "tail_icon_ani": false,
+  "search_bg": "rgba(14,9,32,.50)",
+  "search_fg": "#ffffff",
+  "search_hole": "rgba(255,255,255,.60)",
+  "mood": "深色 · 哥特紫罗兰",
+  "preview": "preview.jpg",
+  "credit": "插图 illust/153263013 · 2026-12-15 Pixiv 日榜第 8 位"
+}

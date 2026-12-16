@@ -15,7 +15,7 @@
 ![GitHub last commit](https://img.shields.io/github/last-commit/weizihang129-bit/PiliPlus-max)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
-**Current version: `2.2.1.59` (versionCode 2026120759)** · upstream baseline `tag 2.2.1`
+**Current version: `2.2.1.60` (versionCode 2026120760)** · upstream baseline `tag 2.2.1`
 
 </div>
 
@@ -101,6 +101,16 @@ Five areas: blocking and filtering, dynamics notifications, ranking feeds, AI su
 - [x] Requesting `fnval=1` yields a single MP4 with audio and video muxed (720p, `qn=64`), so the native player needs no stream merging
 - [x] Single hand-off on return: the overlay is closed and its native player released synchronously first; tapping the overlay jumps to the video page at that position, any other way back resumes the in-app player in place from the overlay progress, so audio never doubles
 - [x] Tapping the overlay returns to a single video page: the cold-start pending jump and the foreground hand-off are deduplicated, so identical pages never stack
+
+### Theme skins
+
+- [x] 12 full skins (3 dark + 9 light): header artwork, capsule search bar, tab bar, page background, card background, bottom-bar artwork and 3 round icons cropped from the artwork; pick one in Settings → Theme Skins for an instant switch, or go back to "Default" to restore your own theme colour settings
+- [x] Artwork comes from high-rated Pixiv daily-ranking illustrations (2026-12-10 ~ 12-15), only cropped / scaled / colour-tinted / colour-sampled without altering the original works; each skin lists its illust_id, ranking date and position; copyright belongs to the original artists and is for personal use only
+- [x] **Video covers are untouched**: skins only change the UI shell — video cards always show each video's own cover; artwork on cards in the preview mock-ups is placeholder only
+- [x] Follow system light/dark: dark system switches to a dark skin (Snowy Starlit Town / Violet Nocturne / Crimson Moon), light system restores the current or last light skin
+- [x] Daily rotation: rotates through the light skins once a day (the dark branch still uses a dark skin)
+- [x] Polish: readability safety zones in the top corners behind the status bar, seamless fades into the page background at the header/tab-bar and bottom-bar edges, accent ring inside bottom-bar icons, light grain to avoid banding; graceful fallback when an asset is missing
+- [x] Header / bottom-bar artwork is shown on phones in portrait (bottom navigation); on wide Windows desktop layouts with the side rail only the colour palette is applied
 
 ### Fixes
 

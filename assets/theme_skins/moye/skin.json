@@ -1,0 +1,20 @@
+{
+  "id": "moye",
+  "name": "墨夜绯月",
+  "en": "Crimson Moon",
+  "color_mode": "dark",
+  "color": "#f5f7fb",
+  "color_second_page": "#0c0e14",
+  "card_color": "rgba(255,255,255,.08)",
+  "sub_color": "rgba(240,244,255,.62)",
+  "tail_color": "#cfd8e3",
+  "tail_color_selected": "#ff4365",
+  "tail_icon_mode": "img",
+  "tail_icon_ani": false,
+  "search_bg": "rgba(10,12,18,.56)",
+  "search_fg": "#ffffff",
+  "search_hole": "rgba(255,255,255,.60)",
+  "mood": "深色 · 墨夜绯红",
+  "preview": "preview.jpg",
+  "credit": "插图 illust/153247735 · 2026-12-15 Pixiv 日榜第 4 位"
+}

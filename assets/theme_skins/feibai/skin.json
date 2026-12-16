@@ -1,0 +1,20 @@
+{
+  "id": "feibai",
+  "name": "绯白双生",
+  "en": "Crimson & Ivory",
+  "color_mode": "light",
+  "color": "#2a1f23",
+  "color_second_page": "#faf2f1",
+  "card_color": "#ffffff",
+  "sub_color": "rgba(42,31,35,.58)",
+  "tail_color": "#7a3b45",
+  "tail_color_selected": "#d61f3c",
+  "tail_icon_mode": "img",
+  "tail_icon_ani": false,
+  "search_bg": "rgba(255,250,250,.88)",
+  "search_fg": "#4a2b31",
+  "search_hole": "rgba(42,31,35,.42)",
+  "mood": "浅色 · 绯白双生",
+  "preview": "preview.jpg",
+  "credit": "插图 illust/153120525 · 2026-12-12 Pixiv 日榜第 7 位"
+}

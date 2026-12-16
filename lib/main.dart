@@ -34,6 +34,7 @@ import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/theme_skin_utils.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:catcher_2/catcher_2.dart';
@@ -138,6 +139,7 @@ void main() async {
     _initTmpPath(),
     CacheManager.ensureInitialized(),
     ?FontUtils.init(),
+    ThemeSkinUtils.init(),
   ]);
   Get
     ..lazyPut(AccountService.new)
@@ -307,16 +309,32 @@ class MyApp extends StatelessWidget {
       darkScheme = brandColor.asColorSchemeSeed(variant, .dark);
     }
 
+    final light = ThemeUtils.getThemeData(
+      colorScheme: lightScheme,
+      isDynamic: dynamicColor,
+    );
+    final dark = ThemeUtils.getThemeData(
+      isDark: true,
+      colorScheme: darkScheme,
+      isDynamic: dynamicColor,
+    );
+    // 主题装扮：命中皮肤时整套换成皮肤色板（明暗槽各自解析，
+    // 未开启「跟随系统」时明暗槽同为所选皮肤）
+    final lightSkin = ThemeSkinUtils.forBrightness(Brightness.light);
+    final darkSkin = ThemeSkinUtils.forBrightness(Brightness.dark);
     return (
-      ThemeUtils.lightTheme = ThemeUtils.getThemeData(
-        colorScheme: lightScheme,
-        isDynamic: dynamicColor,
-      ),
-      ThemeUtils.darkTheme = ThemeUtils.getThemeData(
-        isDark: true,
-        colorScheme: darkScheme,
-        isDynamic: dynamicColor,
-      ),
+      ThemeUtils.lightTheme = lightSkin == null
+          ? light
+          : ThemeUtils.getThemeData(
+              colorScheme: lightSkin.colorScheme,
+              isDynamic: false,
+            ),
+      ThemeUtils.darkTheme = darkSkin == null
+          ? dark
+          : ThemeUtils.getThemeData(
+              colorScheme: darkSkin.colorScheme,
+              isDynamic: false,
+            ),
     );
   }
 

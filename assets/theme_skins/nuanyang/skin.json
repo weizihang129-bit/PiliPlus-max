@@ -1,0 +1,20 @@
+{
+  "id": "nuanyang",
+  "name": "暖阳猫耳",
+  "en": "Sunlit Neko",
+  "color_mode": "light",
+  "color": "#2b211b",
+  "color_second_page": "#f8ecd9",
+  "card_color": "#fffaf2",
+  "sub_color": "rgba(43,33,27,.58)",
+  "tail_color": "#6f4a26",
+  "tail_color_selected": "#d0761a",
+  "tail_icon_mode": "img",
+  "tail_icon_ani": false,
+  "search_bg": "rgba(255,250,242,.88)",
+  "search_fg": "#42352c",
+  "search_hole": "rgba(43,33,27,.42)",
+  "mood": "浅色 · 暖阳琥珀",
+  "preview": "preview.jpg",
+  "credit": "插图 illust/153044832 · 2026-12-10 Pixiv 日榜第 6 位"
+}

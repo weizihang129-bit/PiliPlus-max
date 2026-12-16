@@ -1,0 +1,20 @@
+{
+  "id": "zhongxia",
+  "name": "仲夏果味",
+  "en": "Midsummer Melon",
+  "color_mode": "light",
+  "color": "#1e2f28",
+  "color_second_page": "#eef8e9",
+  "card_color": "#ffffff",
+  "sub_color": "rgba(30,47,40,.58)",
+  "tail_color": "#2f7a4e",
+  "tail_color_selected": "#ef5a7a",
+  "tail_icon_mode": "img",
+  "tail_icon_ani": false,
+  "search_bg": "rgba(255,255,255,.88)",
+  "search_fg": "#274034",
+  "search_hole": "rgba(30,47,40,.42)",
+  "mood": "浅色 · 仲夏果绿",
+  "preview": "preview.jpg",
+  "credit": "插图 illust/153103832 · 2026-12-11 Pixiv 日榜第 4 位"
+}

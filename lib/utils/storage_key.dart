@@ -248,6 +248,14 @@ abstract final class SettingBoxKey {
       systemProxyPort = 'systemProxyPort';
 
   static const String themeMode = 'themeMode',
+      /// 主题装扮：当前皮肤 id（空串 / default 表示默认外观）
+      themeSkin = 'themeSkin',
+      /// 主题装扮：上次选中的浅色皮肤 id（深色分支回退用）
+      themeSkinLight = 'themeSkinLight',
+      /// 主题装扮：跟随系统深浅色自动切换皮肤
+      themeSkinFollowSystem = 'themeSkinFollowSystem',
+      /// 主题装扮：每日在浅色套装里轮换
+      themeSkinDailyRotate = 'themeSkinDailyRotate',
       defaultTextScale = 'textScale',
       appFontWeightV2 = 'appFontWeightV2',
       dynamicColor = 'dynamicColor',

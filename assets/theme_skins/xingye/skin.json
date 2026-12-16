@@ -1,0 +1,20 @@
+{
+  "id": "xingye",
+  "name": "星夜雪町",
+  "en": "Snowlit Night",
+  "color_mode": "dark",
+  "color": "#ffffff",
+  "color_second_page": "#14224a",
+  "card_color": "rgba(255,255,255,.10)",
+  "sub_color": "rgba(255,255,255,.64)",
+  "tail_color": "#eaf1ff",
+  "tail_color_selected": "#ffd775",
+  "tail_icon_mode": "img",
+  "tail_icon_ani": false,
+  "search_bg": "rgba(7,13,36,.44)",
+  "search_fg": "#ffffff",
+  "search_hole": "rgba(255,255,255,.60)",
+  "mood": "深色 · 星夜蓝",
+  "preview": "preview.jpg",
+  "credit": "插图 illust/153144393 · 2026-12-12 Pixiv 日榜第 4 位"
+}

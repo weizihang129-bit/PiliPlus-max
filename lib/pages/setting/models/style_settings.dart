@@ -42,6 +42,7 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/theme_skin_utils.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -368,6 +369,19 @@ List<SettingsModel> get styleSettings => [
     title: '应用主题',
     getSubtitle: () => '当前主题：${Pref.dynamicColor ? '动态取色' : '指定颜色'}',
     getTrailing: _themeTrailing,
+  ),
+  NormalModel(
+    onTap: (context, setState) => Get.toNamed('/themeSkin'),
+    leading: const Icon(Icons.palette_outlined),
+    title: '主题装扮',
+    getSubtitle: () {
+      final skin = ThemeSkinUtils.byId(Pref.themeSkin);
+      if (skin == null) return '当前：默认外观';
+      final extra = Pref.themeSkinFollowSystem
+          ? ' · 跟随系统'
+          : (Pref.themeSkinDailyRotate && !skin.isDark ? ' · 每日轮换' : '');
+      return '当前：${skin.name}$extra';
+    },
   ),
   NormalModel(
     onTap: _showMineTabsDialog,

@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "updated": "2026-12-16",
+  "skins": [
+    {
+      "id": "xingye",
+      "name": "星夜雪町",
+      "en": "Snowlit Night",
+      "mode": "dark",
+      "credit": "插图 illust/153144393 · 2026-12-12 Pixiv 日榜第 4 位"
+    },
+    {
+      "id": "bohe",
+      "name": "薄荷汽水",
+      "en": "Mint Soda",
+      "mode": "light",
+      "credit": "插图 illust/153131190 · 2026-12-12 Pixiv 日榜第 10 位"
+    },
+    {
+      "id": "chuxue",
+      "name": "初雪白蓝",
+      "en": "First Snow",
+      "mode": "light",
+      "credit": "插图 illust/153120524 · 2026-12-12 Pixiv 日榜第 1 位"
+    },
+    {
+      "id": "nuanyang",
+      "name": "暖阳猫耳",
+      "en": "Sunlit Neko",
+      "mode": "light",
+      "credit": "插图 illust/153044832 · 2026-12-10 Pixiv 日榜第 6 位"
+    },
+    {
+      "id": "wanxia",
+      "name": "晚霞蜜桃",
+      "en": "Peach Dusk",
+      "mode": "light",
+      "credit": "插图 illust/153122912 · 2026-12-12 Pixiv 日榜第 5 位"
+    },
+    {
+      "id": "haifeng",
+      "name": "海风青橙",
+      "en": "Sea Breeze",
+      "mode": "light",
+      "credit": "插图 illust/153064905 · 2026-12-10 Pixiv 日榜第 10 位"
+    },
+    {
+      "id": "ziyue",
+      "name": "紫夜奇谭",
+      "en": "Violet Nocturne",
+      "mode": "dark",
+      "credit": "插图 illust/153263013 · 2026-12-15 Pixiv 日榜第 8 位"
+    },
+    {
+      "id": "moye",
+      "name": "墨夜绯月",
+      "en": "Crimson Moon",
+      "mode": "dark",
+      "credit": "插图 illust/153247735 · 2026-12-15 Pixiv 日榜第 4 位"
+    },
+    {
+      "id": "feibai",
+      "name": "绯白双生",
+      "en": "Crimson & Ivory",
+      "mode": "light",
+      "credit": "插图 illust/153120525 · 2026-12-12 Pixiv 日榜第 7 位"
+    },
+    {
+      "id": "xiaguang",
+      "name": "霞光梦境",
+      "en": "Dreamy Afterglow",
+      "mode": "light",
+      "credit": "插图 illust/153138008 · 2026-12-12 Pixiv 日榜第 8 位"
+    },
+    {
+      "id": "zhongxia",
+      "name": "仲夏果味",
+      "en": "Midsummer Melon",
+      "mode": "light",
+      "credit": "插图 illust/153103832 · 2026-12-11 Pixiv 日榜第 4 位"
+    },
+    {
+      "id": "nuanju",
+      "name": "暖橘午眠",
+      "en": "Tangerine Nap",
+      "mode": "light",
+      "credit": "插图 illust/153256362 · 2026-12-15 Pixiv 日榜第 6 位"
+    }
+  ]
+}
