@@ -183,6 +183,7 @@ NormalModel _section(String title, IconData icon) => NormalModel(
   leading: Icon(icon, size: 18),
   contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 16),
   titleStyle: const TextStyle(fontWeight: FontWeight.w600),
+  isSection: true,
 );
 
 String _replyAtBlockSubtitle() {

@@ -23,11 +23,15 @@ sealed class SettingsModel {
   String get effectiveTitle;
   String? get effectiveSubtitle;
 
+  /// 仅作页内小节标题（不可点击）：搜索时跳过，并作为下级条目的路径段
+  final bool isSection;
+
   const SettingsModel({
     this.subtitle,
     this.leading,
     this.contentPadding,
     this.titleStyle,
+    this.isSection = false,
   });
 }
 
@@ -119,6 +123,7 @@ class NormalModel extends SettingsModel {
     super.leading,
     super.contentPadding,
     super.titleStyle,
+    super.isSection,
     this.title,
     this.getTitle,
     this.getSubtitle,
