@@ -313,7 +313,9 @@ Future<void> _importAllDataFromArchive(BuildContext context) async {
       },
     );
     if (res != null) {
-      SmartDialog.showToast(res.isEmpty ? '导入成功' : '导入成功，但$res');
+      SmartDialog.showToast(
+        res.isEmpty ? '导入成功，设置与规则已生效' : '导入成功，设置与规则已生效；但$res',
+      );
     }
   } catch (e) {
     SmartDialog.showToast('导入失败：$e');

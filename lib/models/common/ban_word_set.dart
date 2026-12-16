@@ -40,14 +40,17 @@ class BanWordSet {
               .toList(growable: false) ??
           const [];
       final plain = read('plain');
-      final regex = read('regex');
+      final regex = read('regex')
+          .map(normalizeRegex)
+          .where((e) => e.isNotEmpty)
+          .toList(growable: false);
       // 全站标记必须是词库里存在的词；脏数据（词已删、标记还在）直接丢掉
       final globalPlain = read(
         'globalPlain',
       ).where(plain.contains).toList(growable: false);
       final globalRegex = read(
         'globalRegex',
-      ).where(regex.contains).toList(growable: false);
+      ).map(normalizeRegex).where(regex.contains).toList(growable: false);
       return BanWordSet(
         plain: plain,
         regex: regex,
@@ -85,6 +88,17 @@ class BanWordSet {
     'globalRegex': globalRegex,
   });
 
+  /// 正则条目规范化：去首尾空白；若写成 JS 习惯的 `/表达式/` 外壳则剥掉外壳
+  /// （UI 校验与运行时匹配都以剥壳后的表达式为准，避免斜杠被当成字面量）。
+  static String normalizeRegex(String raw) {
+    var s = raw.trim();
+    if (s.length >= 2 && s.startsWith('/') && s.endsWith('/')) {
+      final body = s.substring(1, s.length - 1).trim();
+      if (body.isNotEmpty) s = body;
+    }
+    return s;
+  }
+
   /// 运行时 RegExp。[invalid] 会收集语法有误、被跳过的正则，供 UI 提示。
   ///
   /// 空集返回 `RegExp('')`，其 pattern 为空，调用方用
@@ -94,13 +108,14 @@ class BanWordSet {
     for (final w in plain) {
       if (w.isNotEmpty) parts.add(RegExp.escape(w));
     }
-    for (final r in regex) {
+    for (final raw in regex) {
+      final r = normalizeRegex(raw);
       if (r.isEmpty) continue;
       try {
         RegExp(r);
         parts.add('(?:$r)');
       } on FormatException {
-        invalid?.add(r);
+        invalid?.add(raw);
       }
     }
     if (parts.isEmpty) return RegExp('');

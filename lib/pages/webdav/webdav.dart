@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/utils/device_utils.dart';
+import 'package:PiliPlus/utils/runtime_filter_reload.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -112,6 +113,7 @@ class WebDav {
       final path = '${config.directory}/${_getFileName()}';
       final data = await client.read(path);
       await GStorage.importAllSettings(utf8.decode(data));
+      RuntimeFilterReload.reloadAll();
       SmartDialog.showToast('恢复成功');
     } catch (e) {
       SmartDialog.showToast('恢复失败: $e');

@@ -190,11 +190,12 @@ class _BanWordPageState extends State<BanWordPage> {
               final invalid = <String>[];
               final valid = <String>[];
               for (final line in lines) {
-                final body =
-                    RegExp(r'^/(.*)/$').matchAsPrefix(line)?.group(1) ?? line;
+                // 校验值与保存值统一用剥掉 `/…/` 外壳后的表达式
+                final body = BanWordSet.normalizeRegex(line);
+                if (body.isEmpty) continue;
                 try {
                   RegExp(body, caseSensitive: false);
-                  valid.add(line);
+                  valid.add(body);
                 } on FormatException {
                   invalid.add(line);
                 }
@@ -397,17 +398,19 @@ class _BanWordPageState extends State<BanWordPage> {
                   const SizedBox(height: 4),
                   FilledButton.tonal(
                     onPressed: () {
-                      final word = controller.text.trim();
+                      var word = controller.text.trim();
                       if (word.isEmpty) {
                         SmartDialog.showToast('内容不能为空');
                         return;
                       }
                       if (regexMode) {
-                        final body =
-                            RegExp(r'^/(.*)/$').matchAsPrefix(word)?.group(1) ??
-                                word;
+                        word = BanWordSet.normalizeRegex(word);
+                        if (word.isEmpty) {
+                          SmartDialog.showToast('内容不能为空');
+                          return;
+                        }
                         try {
-                          RegExp(body, caseSensitive: false);
+                          RegExp(word, caseSensitive: false);
                         } on FormatException {
                           SmartDialog.showToast('正则语法有误，未保存');
                           return;

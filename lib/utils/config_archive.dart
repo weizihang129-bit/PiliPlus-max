@@ -15,6 +15,7 @@ import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:PiliPlus/utils/font_utils.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/parse_int.dart';
+import 'package:PiliPlus/utils/runtime_filter_reload.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -284,6 +285,8 @@ abstract final class ConfigArchive {
       throw ArgumentError('设置数据格式不正确');
     }
     await GStorage.importAllJsonSettings(data);
+    // 2.2.1.57：重启前就让新词库/开关在运行时生效
+    RuntimeFilterReload.reloadAll();
   }
 
   static void _importBlacklist(List<dynamic> list) {

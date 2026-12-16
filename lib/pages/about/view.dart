@@ -20,6 +20,7 @@ import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/runtime_filter_reload.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/update.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -252,7 +253,10 @@ Commit Hash: ${BuildConfig.commitHash}''',
               title: '设置',
               localFileName: () => 'setting_${DeviceUtils.platformName}',
               onExport: GStorage.exportAllSettings,
-              onImport: GStorage.importAllJsonSettings,
+              onImport: (json) async {
+                await GStorage.importAllJsonSettings(json);
+                RuntimeFilterReload.reloadAll();
+              },
             ),
           ),
           ListTile(

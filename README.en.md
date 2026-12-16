@@ -15,7 +15,7 @@
 ![GitHub last commit](https://img.shields.io/github/last-commit/weizihang129-bit/PiliPlus-max)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
-**Current version: `2.2.1.56` (versionCode 2026120756)** · upstream baseline `tag 2.2.1`
+**Current version: `2.2.1.57` (versionCode 2026120757)** · upstream baseline `tag 2.2.1`
 
 </div>
 
@@ -57,6 +57,7 @@ Five areas: blocking and filtering, dynamics notifications, ranking feeds, AI su
 - [x] Site-wide blocking: rules from the title and category libraries can be merged into one global rule set that applies to recommend, popular, rankings, related videos, weekly must-watch, must-watch-on-entry, search, creator submissions and dynamics; it outranks the "followed creators are exempt" rule, and the input turns red with a "全站" badge when active
 - [x] Search filtering parses the missing fields: `SearchVideoItemModel` now reads `tag` and the category name (`typename` / `tname` as fallback), so general and video search check title, category and tag alike
 - [x] Configuration migration: all existing storage keys are reused, so upgrades keep old settings and migrate to the new rule format on first read
+- [x] Regex entries are normalized on save and validation (trim plus stripping a `/.../` wrapper), and old data is normalized on read; importing an archive/settings or restoring from WebDAV rebuilds runtime filters and thresholds immediately without a restart; the long-press "add to filter" action now writes to the new rule store
 
 ### Dynamics notifications (tab badge / avatar dot / sidebar dots)
 

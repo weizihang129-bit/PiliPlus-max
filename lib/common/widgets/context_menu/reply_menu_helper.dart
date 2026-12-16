@@ -33,7 +33,9 @@ void showReplyCopyDialog(
               buttonItems.add(
                 ContextMenuButtonItem(
                   onPressed: () {
-                    String text = RegExp.escape(state.selectedText!);
+                    final selected = state.selectedText ?? '';
+                    if (selected.isEmpty) return;
+                    String text = RegExp.escape(selected);
                     if (ReplyGrpc.enableFilter) text = '|$text';
 
                     showConfirmDialog(
@@ -54,16 +56,29 @@ void showReplyCopyDialog(
                         ),
                       ),
                       onConfirm: () {
-                        final filter = ReplyGrpc.replyRegExp.pattern + text;
-                        ReplyGrpc.replyRegExp = RegExp(
-                          filter,
-                          caseSensitive: true,
-                        );
-                        ReplyGrpc.enableFilter = true;
-                        GStorage.setting.put(
+                        // 2.2.1.57：词库已改为 <key>V2 JSON，旧单串 key 不再被读取；
+                        // 按普通词（字面量匹配）追加进词库并立即刷新运行时正则
+                        final store = BanWordStore.load(
                           SettingBoxKey.banWordForReply,
-                          filter,
                         );
+                        final next = store.plain.contains(selected)
+                            ? store
+                            : BanWordSet(
+                                plain: <String>[...store.plain, selected],
+                                regex: store.regex,
+                                globalPlain: store.globalPlain,
+                                globalRegex: store.globalRegex,
+                              );
+                        if (!identical(next, store)) {
+                          BanWordStore.save(
+                            SettingBoxKey.banWordForReply,
+                            next,
+                          );
+                        }
+                        final regExp = next.buildRegExp();
+                        ReplyGrpc.replyRegExp = regExp;
+                        ReplyGrpc.enableFilter = regExp.pattern.isNotEmpty;
+                        GlobalBanFilter.reload();
                         SmartDialog.showToast('已保存');
                       },
                     );
