@@ -17,7 +17,7 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
 # update when release
-version: 2.2.1+2026120758
+version: 2.2.1+2026120759
 
 environment:
   sdk: ">=3.13.0"
@@ -239,12 +239,12 @@ flutter_launcher_icons:
   android: true
   ios: true
   remove_alpha_ios: true
-  image_path: assets/images/logo/logo_2.png
-  image_path_android: assets/images/logo/logo_2.png
+  image_path: assets/images/logo/logo_max.png
+  image_path_android: assets/images/logo/logo_max.png
   image_path_ios: assets/images/logo/logo.png
   adaptive_icon_background: "#ffffff"
-  adaptive_icon_foreground: assets/images/logo/logo_2.png
-  adaptive_icon_monochrome: assets/images/logo/logo_2.png
+  adaptive_icon_foreground: assets/images/logo/logo_max.png
+  adaptive_icon_monochrome: assets/images/logo/logo_max.png
   macos:
     generate: true
     image_path: assets/images/logo/logo.png

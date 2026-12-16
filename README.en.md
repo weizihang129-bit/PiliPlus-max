@@ -15,7 +15,7 @@
 ![GitHub last commit](https://img.shields.io/github/last-commit/weizihang129-bit/PiliPlus-max)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
-**Current version: `2.2.1.58` (versionCode 2026120758)** · upstream baseline `tag 2.2.1`
+**Current version: `2.2.1.59` (versionCode 2026120759)** · upstream baseline `tag 2.2.1`
 
 </div>
 
@@ -100,6 +100,7 @@ Five areas: blocking and filtering, dynamics notifications, ranking feeds, AI su
 - [x] Stream URLs are passed through **verbatim** (`url` and `backupUrl`) and probed natively: the `os=mcdn` PCDN candidates in playurl return 404, and swapping the host returns 403 because signatures are bound to the original host
 - [x] Requesting `fnval=1` yields a single MP4 with audio and video muxed (720p, `qn=64`), so the native player needs no stream merging
 - [x] Single hand-off on return: the overlay is closed and its native player released synchronously first; tapping the overlay jumps to the video page at that position, any other way back resumes the in-app player in place from the overlay progress, so audio never doubles
+- [x] Tapping the overlay returns to a single video page: the cold-start pending jump and the foreground hand-off are deduplicated, so identical pages never stack
 
 ### Fixes
 

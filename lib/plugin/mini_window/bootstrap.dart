@@ -25,6 +25,10 @@ class _MiniWindowBootstrapState extends State<MiniWindowBootstrap>
     with WidgetsBindingObserver {
   bool _handlingResume = false;
 
+  /// 冷启动 _consumeColdStart 与 resumed 的 _onResume 可能同时走到跳页，
+  /// 同一时刻只允许一次 _jumpVideo，避免叠两层相同的视频页。
+  bool _jumping = false;
+
   @override
   void initState() {
     super.initState();
@@ -91,14 +95,20 @@ class _MiniWindowBootstrapState extends State<MiniWindowBootstrap>
   }
 
   Future<void> _jumpVideo(String bvid, int cid, int positionMs) async {
-    // 等路由就绪（冷启动时 Navigator 还没建立）
-    await Future<void>.delayed(const Duration(milliseconds: 450));
-    if (!mounted) return;
-    PageUtils.toVideoPage(
-      bvid: bvid,
-      cid: cid,
-      progress: positionMs,
-    );
+    if (_jumping) return;
+    _jumping = true;
+    try {
+      // 等路由就绪（冷启动时 Navigator 还没建立）
+      await Future<void>.delayed(const Duration(milliseconds: 450));
+      if (!mounted) return;
+      PageUtils.toVideoPage(
+        bvid: bvid,
+        cid: cid,
+        progress: positionMs,
+      );
+    } finally {
+      _jumping = false;
+    }
   }
 
   @override
