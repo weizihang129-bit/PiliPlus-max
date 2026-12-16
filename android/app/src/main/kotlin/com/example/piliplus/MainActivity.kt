@@ -54,10 +54,7 @@ class MainActivity : AudioServiceActivity() {
                             }
                         }
                     }
-                    "close" -> {
-                        AndroidHelper.miniWindowClose()
-                        result.success(null)
-                    }
+                    "close" -> result.success(AndroidHelper.miniWindowClose())
                     "togglePlay" -> {
                         AndroidHelper.miniWindowTogglePlay()
                         result.success(null)

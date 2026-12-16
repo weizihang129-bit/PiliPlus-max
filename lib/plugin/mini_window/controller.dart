@@ -28,6 +28,10 @@ class MiniWindowController {
 
   bool _busy = false;
 
+  /// 本 App 刚刚主动把播放交给系统悬浮窗（退后台触发），回前台时
+  /// MiniWindowBootstrap 据此决定原地续播；其它情况（点小窗跳页等）为 false。
+  bool handoffActive = false;
+
   bool get isAvailable => Platform.isAndroid;
 
   Future<bool> get isShowing async =>

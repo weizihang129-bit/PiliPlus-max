@@ -391,8 +391,13 @@ public final class AndroidHelper {
                 getContext(), videoUrls, audioUrls, title, bvid, cid, posMs, vw, vh);
     }
 
-    public static void miniWindowClose() {
+    /**
+     * 关闭悬浮窗：先同步 hide() 释放原生播放器并取回 {位置, bvid, cid}，再停服务。
+     */
+    public static String[] miniWindowClose() {
+        String[] state = MiniWindowManager.get().closeAndTakeState();
         MiniWindowService.stop(getContext());
+        return state;
     }
 
     public static void miniWindowTogglePlay() {

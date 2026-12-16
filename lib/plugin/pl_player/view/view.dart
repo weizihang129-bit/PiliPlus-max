@@ -42,6 +42,7 @@ import 'package:PiliPlus/plugin/pl_player/models/double_tap_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliPlus/plugin/pl_player/models/gesture_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
+import 'package:PiliPlus/plugin/mini_window/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/app_bar_ani.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/backward_seek.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/bottom_control.dart';
@@ -64,6 +65,7 @@ import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:canvas_danmaku/canvas_danmaku.dart';
 import 'package:collection/collection.dart';
@@ -346,7 +348,14 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       } else {
         if (_pauseDueToPauseUponEnteringBackgroundMode) {
           _pauseDueToPauseUponEnteringBackgroundMode = false;
-          plPlayerController.play();
+          // 2.2.1.56：本次退后台交给了系统悬浮窗时，回前台的续播由
+          // MiniWindowBootstrap 统一收口（先关小窗取回进度再 seek/play），
+          // 这里直接 play 会和还在播放的悬浮窗两路同时出声。
+          if (!(Platform.isAndroid &&
+              Pref.exitToMiniWindow &&
+              MiniWindowController.instance.handoffActive)) {
+            plPlayerController.play();
+          }
         }
       }
     }

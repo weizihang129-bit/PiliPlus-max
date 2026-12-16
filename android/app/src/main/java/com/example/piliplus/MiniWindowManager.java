@@ -434,8 +434,30 @@ public final class MiniWindowManager implements Player.Listener {
         }
     }
 
+    /**
+     * 关闭小窗并同步释放播放器，返回关闭前的状态：{positionMs, bvid, cid}。
+     * 没在显示返回 null。hide() 里 player.release() 是同步的，
+     * Dart 侧拿到结果时原生已经停声，不会与 App 内播放器叠音。
+     */
+    public String[] closeAndTakeState() {
+        if (!showing && root == null && player == null) {
+            return null;
+        }
+        long pos = 0L;
+        if (player != null) {
+            try {
+                pos = player.getCurrentPosition();
+            } catch (Exception ignored) {
+            }
+        }
+        String b = bvid == null ? "" : bvid;
+        long c = cid;
+        hide();
+        return new String[]{String.valueOf(pos), b, String.valueOf(c)};
+    }
+
     public void hide() {
-        if (!showing && root == null) {
+        if (!showing && root == null && player == null) {
             return;
         }
         showing = false;

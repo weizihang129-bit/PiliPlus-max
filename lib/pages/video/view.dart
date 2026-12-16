@@ -222,22 +222,34 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   Future<void> _toMiniWindow() async {
     final ctr = videoDetailController.plPlayerController;
     if (ctr.isFileSource || !ctr.playerStatus.isPlaying) return;
+    // 进度在进入任何异步等待前取，和暂停点保持一致
+    final startPosMs = (ctr.position.value * 1000).round();
     if (await MiniWindowController.instance.isShowing) return;
     // 退出 App 的时候不弹权限页：没授权就安静地什么都不做
     if (!await MiniWindowChannel.isGranted()) return;
     // 2.2.1.43：不再用播放器手上那条（可能已被改写坏掉的）地址，
     // 重新按 durl 单文件取流，由原生端探测候选
     final vd = introController.videoDetail.value;
-    await MiniWindowController.instance.openFromPage(
+    final opened = await MiniWindowController.instance.openFromPage(
       bvid: videoDetailController.bvid,
       cid: ctr.cid ?? videoDetailController.cid.value,
       epId: videoDetailController.epId,
       seasonId: videoDetailController.seasonId,
       title: vd.title ?? '',
-      positionMs: (ctr.position.value * 1000).round(),
+      positionMs: startPosMs,
       width: videoDetailController.firstVideo.width,
       height: videoDetailController.firstVideo.height,
     );
+    if (!opened) return;
+    // 取流期间用户已经回到前台：不要把小窗留在桌面上
+    if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      await MiniWindowChannel.close();
+      return;
+    }
+    // 2.2.1.56：悬浮窗已接管，应用内播放器立即停声（单一音频源）；
+    // 回前台时由 MiniWindowBootstrap 统一关小窗并按小窗进度续播
+    MiniWindowController.instance.handoffActive = true;
+    await ctr.pause();
   }
 
   void _setPlayCallBack() {

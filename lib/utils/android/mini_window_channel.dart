@@ -2,6 +2,19 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/services.dart';
 
+/// 关闭悬浮窗时原生返回的状态：当前播放进度 + 所属视频
+class MiniWindowCloseInfo {
+  const MiniWindowCloseInfo({
+    required this.positionMs,
+    required this.bvid,
+    required this.cid,
+  });
+
+  final int positionMs;
+  final String bvid;
+  final int cid;
+}
+
 /// 与原生系统悬浮窗（小窗播放）通信。
 /// Activity 不在时调用会抛 MissingPluginException，统一吞掉当作不可用。
 abstract final class MiniWindowChannel {
@@ -69,11 +82,23 @@ abstract final class MiniWindowChannel {
     } catch (_) {}
   }
 
-  static Future<void> close() async {
-    if (!isSupported) return;
+  /// 关闭悬浮窗并同步释放原生播放器；返回关闭前的小窗状态（没在显示返回 null）。
+  ///
+  /// 原生侧在返回结果前就已经 hide() 停声，避免回前台后原生小窗与
+  /// 应用内播放器等下一次回调才停、两路同时出声。
+  static Future<MiniWindowCloseInfo?> close() async {
+    if (!isSupported) return null;
     try {
-      await _channel.invokeMethod('close');
-    } catch (_) {}
+      final list = await _channel.invokeMethod<List<dynamic>>('close');
+      if (list == null || list.length < 3) return null;
+      return MiniWindowCloseInfo(
+        positionMs: int.tryParse(list[0]?.toString() ?? '') ?? 0,
+        bvid: list[1]?.toString() ?? '',
+        cid: int.tryParse(list[2]?.toString() ?? '') ?? 0,
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   /// 点悬浮窗回到 App 时，取出待跳转的 (bvid, cid, positionMs)

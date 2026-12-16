@@ -15,7 +15,7 @@
 ![GitHub last commit](https://img.shields.io/github/last-commit/weizihang129-bit/PiliPlus-max)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
-**Current version: `2.2.1.55` (versionCode 2026120755)** · upstream baseline `tag 2.2.1`
+**Current version: `2.2.1.56` (versionCode 2026120756)** · upstream baseline `tag 2.2.1`
 
 </div>
 
@@ -96,6 +96,7 @@ Five areas: blocking and filtering, dynamics notifications, ranking feeds, AI su
 - [x] The info bar shows "up next" with the following episode title and a button to switch; controls and info bar auto-hide and reappear on tap
 - [x] Stream URLs are passed through **verbatim** (`url` and `backupUrl`) and probed natively: the `os=mcdn` PCDN candidates in playurl return 404, and swapping the host returns 403 because signatures are bound to the original host
 - [x] Requesting `fnval=1` yields a single MP4 with audio and video muxed (720p, `qn=64`), so the native player needs no stream merging
+- [x] Single hand-off on return: the overlay is closed and its native player released synchronously first; tapping the overlay jumps to the video page at that position, any other way back resumes the in-app player in place from the overlay progress, so audio never doubles
 
 ### Fixes
 

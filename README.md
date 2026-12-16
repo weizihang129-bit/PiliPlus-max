@@ -15,7 +15,7 @@
 ![GitHub last commit](https://img.shields.io/github/last-commit/weizihang129-bit/PiliPlus-max)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
-**当前版本：`2.2.1.55`（versionCode 2026120755）** · 上游基线 `tag 2.2.1`
+**当前版本：`2.2.1.56`（versionCode 2026120756）** · 上游基线 `tag 2.2.1`
 
 </div>
 
@@ -96,6 +96,7 @@
 - [x] 信息栏显示「接下来播放」与下一集标题，右侧按钮切下一集；控制层与信息栏自动隐藏，单击画面唤出
 - [x] 取流**原样透传 `url` 与 `backupUrl`** 交给原生逐个探测：playurl 候选里 `os=mcdn` 的 PCDN 地址实测 404，替换 host 会 403（签名绑原 host）
 - [x] 请求带 `fnval=1` 直接拿音视频合一的单文件 MP4（720P，`qn=64`），原生不必再做双流合并
+- [x] 回前台统一收口：不管从哪回来都先同步关闭悬浮窗并释放原生播放器；点悬浮窗跳页续播，其它方式回 App 则原页面按小窗进度原地续播，杜绝两路同时出声
 
 ### 修复
 
