@@ -841,13 +841,16 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
     if (cached != null) return cached;
 
     final data = await _fetchOfficial(bvid, cid, mid);
-    if (data == null) return null;
-    final modelResult = data['model_result'] is Map
-        ? Map<String, dynamic>.from(data['model_result'] as Map)
-        : null;
-    if (data['code'] == 0) {
-      return AiConclusionResult.fromJson(modelResult ?? const {});
+    Map<String, dynamic>? modelResult;
+    if (data != null) {
+      modelResult = data['model_result'] is Map
+          ? Map<String, dynamic>.from(data['model_result'] as Map)
+          : null;
+      if (data['code'] == 0) {
+        return AiConclusionResult.fromJson(modelResult ?? const {});
+      }
     }
+    // 2.2.1.58：官方请求异常（data == null）时同样走本地兜底，只要有开关+Key
     if (!Pref.aiSummaryEnabled || AiSummaryService.apiKeyIsEmpty) return null;
     try {
       return await AiSummaryService.generateWithSubtitle(
@@ -921,36 +924,45 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
     try {
       final data = await _fetchOfficial(bvid, cid, mid);
       if (isClosed) return;
+      Map<String, dynamic>? modelResult;
       if (data == null) {
-        aiError.value = '获取失败，请检查网络后重试';
-        return;
+        // 2.2.1.58：官方接口请求异常时，若开了本地兜底且有 Key 也继续走
+        // 字幕 / 转写路径，而不是直接报「获取失败」把兜底废掉
+        if (!Pref.aiSummaryEnabled || AiSummaryService.apiKeyIsEmpty) {
+          aiError.value = '获取失败，请检查网络后重试';
+          return;
+        }
+        _report('官方接口异常，改用本地兜底', 0.1);
+      } else {
+        final dataCode = data['code'];
+        modelResult = data['model_result'] is Map
+            ? Map<String, dynamic>.from(data['model_result'] as Map)
+            : null;
+
+        if (dataCode == 0) {
+          aiResult.value = AiConclusionResult.fromJson(
+            modelResult ?? const {},
+          );
+          aiProgress.value = 1;
+          aiStage.value = '官方总结已生成';
+          return;
+        }
+
+        // 官方没给总结 → 看本地兜底开没开
+        if (!Pref.aiSummaryEnabled) {
+          aiError.value = dataCode == 1
+              ? '该视频没有识别到语音，官方暂无总结\n可在「AI 总结」设置里开启本地模型兜底'
+              : '当前视频暂不支持 AI 总结\n可在「AI 总结」设置里开启本地模型兜底';
+          return;
+        }
+        if (AiSummaryService.apiKeyIsEmpty) {
+          aiError.value = '官方暂无总结，本地兜底还没填 API Key\n请到「AI 总结」设置里填写';
+          return;
+        }
+
+        _report('官方暂无总结，改用本地模型', 0.1);
       }
 
-      final dataCode = data['code'];
-      final modelResult = data['model_result'] is Map
-          ? Map<String, dynamic>.from(data['model_result'] as Map)
-          : null;
-
-      if (dataCode == 0) {
-        aiResult.value = AiConclusionResult.fromJson(modelResult ?? const {});
-        aiProgress.value = 1;
-        aiStage.value = '官方总结已生成';
-        return;
-      }
-
-      // 官方没给总结 → 看本地兜底开没开
-      if (!Pref.aiSummaryEnabled) {
-        aiError.value = dataCode == 1
-            ? '该视频没有识别到语音，官方暂无总结\n可在「AI 总结」设置里开启本地模型兜底'
-            : '当前视频暂不支持 AI 总结\n可在「AI 总结」设置里开启本地模型兜底';
-        return;
-      }
-      if (AiSummaryService.apiKeyIsEmpty) {
-        aiError.value = '官方暂无总结，本地兜底还没填 API Key\n请到「AI 总结」设置里填写';
-        return;
-      }
-
-      _report('官方暂无总结，改用本地模型', 0.1);
       AiConclusionResult? res;
       try {
         res = await AiSummaryService.generateWithSubtitle(

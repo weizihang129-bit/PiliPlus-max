@@ -31,7 +31,12 @@ List<SettingsModel> get dynSettings => [
     leading: const Icon(Icons.videocam_outlined),
     setKey: SettingBoxKey.dynamicVideoOnly,
     defaultVal: true,
-    onChanged: (value) => Get.find<MainController>().dynamicVideoOnly = value,
+    // 2.2.1.58：切换后立即按新口径重算（原来只改内存，要等定时周期/切页才刷新）
+    onChanged: (value) {
+      final ctr = Get.find<MainController>();
+      ctr.dynamicVideoOnly = value;
+      ctr.getUnreadDynamic();
+    },
   ),
   SwitchModel(
     title: '动态红点只算关注栏UP与特别关注',

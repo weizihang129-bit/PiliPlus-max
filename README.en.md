@@ -15,7 +15,7 @@
 ![GitHub last commit](https://img.shields.io/github/last-commit/weizihang129-bit/PiliPlus-max)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
-**Current version: `2.2.1.57` (versionCode 2026120757)** · upstream baseline `tag 2.2.1`
+**Current version: `2.2.1.58` (versionCode 2026120758)** · upstream baseline `tag 2.2.1`
 
 </div>
 
@@ -63,6 +63,7 @@ Five areas: blocking and filtering, dynamics notifications, ranking feeds, AI su
 
 - [x] The counted quantity is "new videos not refreshed yet": the server dot does not distinguish videos from image posts and `update_num` is always 0, so the app records the last seen video dynamic ID locally and pages until it reaches it
 - [x] Three display modes: number, plain dot, hidden — applied immediately
+- [x] Toggling "count videos only" recomputes immediately with the new rule, without waiting for the periodic refresh or a tab switch
 - [x] Scope can be narrowed: with "only count followed creators in the sidebar and favourites" enabled, only that batch (the endpoint returns 50 at a time) plus the favourites group is counted; disabled, it fills in every followed creator with unread items
 - [x] When the count cannot be computed the previous value is **kept**; it never falls back to the larger server number
 - [x] Sidebar gap filling and ordering: unread creators missing from the sidebar list are moved to the front; ordering uses a two-pass stable partition, so clearing a dot does not reshuffle rows
@@ -78,6 +79,7 @@ Five areas: blocking and filtering, dynamics notifications, ranking feeds, AI su
 
 - [x] The official `view/conclusion/get` covers roughly 20% of videos; the rest falls back through four levels
 - [x] Order: local cache (`aiSum:<bvid>_<cid>`) → the `model_result.subtitle` embedded in the official response → the player's own `ai-zh` subtitle track → download the lowest-bitrate audio track, transcribe, then summarise through an OpenAI-compatible endpoint
+- [x] If the official request fails (timeout / offline) while the local fallback is enabled with a key, the subtitle / transcription path still runs instead of stopping at "fetch failed"
 - [x] Audio tracks are probed one by one: `baseUrl` and `backupUrl[0]` mostly return 404 (mcdn and edge mirrors), and only the mirror object storage answers 206; the smallest track is `id=30216` at 64 kbps, about 14 MB for 30 minutes
 - [x] Settings: master switch, endpoint, API key, summary model, transcription model, Wi-Fi only, test connection, clear cache — **all off by default**, so behaviour matches upstream until enabled
 - [x] Layered fallback messages for long videos without subtitles, a missing API key, and mobile networks; failures are never silent
