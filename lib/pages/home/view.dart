@@ -58,8 +58,20 @@ class _HomePageState extends CommonPageState<HomePage>
             splashBorderRadius: Style.mdRadius,
             tabAlignment: TabAlignment.center,
             labelColor: skin?.fg,
-            unselectedLabelColor: skin?.fg.withValues(alpha: 0.82),
-            indicatorColor: skin?.fg,
+            unselectedLabelColor: skin?.fg.withValues(alpha: 0.78),
+            indicatorColor: skin?.tailSelected,
+            indicatorSize: skin == null ? null : TabBarIndicatorSize.label,
+            indicator: skin == null
+                ? null
+                : UnderlineTabIndicator(
+                    borderSide: BorderSide(
+                      width: 3,
+                      color: skin.tailSelected,
+                    ),
+                    insets: const EdgeInsets.symmetric(horizontal: 6),
+                    borderRadius: const BorderRadius.all(Radius.circular(2)),
+                  ),
+            labelStyle: skin == null ? null : const TextStyle(fontWeight: .w600),
             onTap: (_) {
               feedBack();
               if (!_homeController.tabController.indexIsChanging) {
@@ -154,7 +166,23 @@ class _HomePageState extends CommonPageState<HomePage>
       child: SizedBox(
         height: 44,
         child: Material(
-          borderRadius: borderRadius,
+          shape: skin == null
+              ? null
+              : RoundedRectangleBorder(
+                  borderRadius: borderRadius,
+                  side: BorderSide(
+                    color: skin.isDark
+                        ? Colors.white.withValues(alpha: 0.22)
+                        : Colors.white.withValues(alpha: 0.85),
+                    width: 1,
+                  ),
+                ),
+          borderRadius: skin == null ? borderRadius : null,
+          elevation: skin == null ? 0 : 2.5,
+          shadowColor: Colors.black.withValues(
+            alpha: skin == null ? 0 : (skin.isDark ? 0.55 : 0.28),
+          ),
+          surfaceTintColor: Colors.transparent,
           color: skin?.searchBg ??
               _colorScheme.onSecondaryContainer.withValues(alpha: 0.05),
           child: InkWell(
@@ -208,16 +236,43 @@ Widget userAvatar({
     label: "我的",
     child: Obx(
       () {
+        final skin = ThemeSkinUtils.current;
         if (mainController.accountService.isLogin.value) {
+          final avatar = NetworkImgLayer(
+            type: .avatar,
+            width: 34,
+            height: 34,
+            src: mainController.accountService.face.value,
+          );
           return Stack(
             clipBehavior: .none,
             children: [
-              NetworkImgLayer(
-                type: .avatar,
-                width: 34,
-                height: 34,
-                src: mainController.accountService.face.value,
-              ),
+              if (skin != null)
+                Container(
+                  width: 38,
+                  height: 38,
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: skin.cardColor,
+                    border: Border.all(
+                      color: skin.tailSelected.withValues(alpha: 0.85),
+                      width: 1.4,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(
+                          alpha: skin.isDark ? 0.35 : 0.16,
+                        ),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: ClipOval(child: avatar),
+                )
+              else
+                avatar,
               Positioned.fill(
                 child: Material(
                   type: .transparency,
@@ -262,13 +317,20 @@ Widget userAvatar({
             tooltip: '点击登录',
             style: IconButton.styleFrom(
               padding: .zero,
-              backgroundColor: colorScheme.onInverseSurface,
+              backgroundColor: skin?.cardColor ?? colorScheme.onInverseSurface,
+              foregroundColor: skin?.tailSelected ?? colorScheme.primary,
+              side: skin == null
+                  ? null
+                  : BorderSide(
+                      color: skin.tailSelected.withValues(alpha: 0.6),
+                      width: 1.2,
+                    ),
             ),
             onPressed: mainController.toMinePage,
             icon: Icon(
               Icons.person_rounded,
               size: 22,
-              color: colorScheme.primary,
+              color: skin?.tailSelected ?? colorScheme.primary,
             ),
           ),
         );
@@ -283,8 +345,17 @@ Widget msgBadge(MainController mainController) {
       if (mainController.accountService.isLogin.value) {
         final count = mainController.msgUnReadCount.value;
         final isNumBadge = mainController.msgBadgeMode == .number;
+        final skin = ThemeSkinUtils.current;
         return IconButton(
           tooltip: '消息',
+          style: skin == null
+              ? null
+              : IconButton.styleFrom(
+                  backgroundColor: skin.isDark
+                      ? Colors.black.withValues(alpha: 0.26)
+                      : Colors.white.withValues(alpha: 0.55),
+                  foregroundColor: skin.fg,
+                ),
           onPressed: () {
             mainController
               ..clearUnreadMsg()

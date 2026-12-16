@@ -16,5 +16,16 @@
   "search_hole": "rgba(255,255,255,.60)",
   "mood": "深色 · 星夜蓝",
   "preview": "preview.jpg",
-  "credit": "插图 illust/153144393 · 2026-12-12 Pixiv 日榜第 4 位"
+  "head_bg": "head_bg.jpg",
+  "head_tab_bg": "head_tab_bg.jpg",
+  "dyn_head_bg": "dyn_head_bg.jpg",
+  "mine_head_bg": "mine_head_bg.jpg",
+  "tail_bg": "tail_bg.jpg",
+  "credit": "插图 illust/153144393 · 2026-12-12 Pixiv 日榜第 4 位",
+  "refresh": {
+    "motif": "snow_moon",
+    "accent": "#ffd775",
+    "accent2": "#9cc8ff",
+    "soft": "#ffffff"
+  }
 }

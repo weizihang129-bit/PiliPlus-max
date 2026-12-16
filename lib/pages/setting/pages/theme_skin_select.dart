@@ -78,7 +78,8 @@ class _ThemeSkinSelectPageState extends State<ThemeSkinSelectPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: Text(
-              '整套更换首页顶栏插画、搜索条、标签栏、页面底色、底栏与底栏图标。'
+              '整套更换首页顶栏、动态/我的页头插画、搜索条、标签栏、页面底色、'
+              '卡片、底栏、底栏图标与下拉刷新动画。'
               '选了皮肤后以皮肤配色为准，切回「默认外观」即恢复原主题色设置。',
               style: hintStyle,
             ),

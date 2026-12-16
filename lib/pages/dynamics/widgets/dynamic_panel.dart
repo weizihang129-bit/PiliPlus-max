@@ -9,6 +9,7 @@ import 'package:PiliPlus/pages/dynamics/widgets/interaction.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/theme_skin_utils.dart';
 import 'package:material_ui/material_ui.dart';
 
 class DynamicPanel extends StatelessWidget {
@@ -123,6 +124,32 @@ class DynamicPanel extends StatelessWidget {
     );
     if (isSave || (isDetail && !isDetailPortraitW)) {
       return child;
+    }
+    final skin = ThemeSkinUtils.current;
+    if (skin != null && !isDetail) {
+      // 主题装扮：动态条目卡片化（卡片里的视频/图片封面仍是原封面）
+      return Container(
+        margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: skin.cardColor,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: skin.isDark
+                ? Colors.white.withValues(alpha: 0.08)
+                : Colors.black.withValues(alpha: 0.04),
+            width: 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: skin.isDark ? 0.26 : 0.07),
+              blurRadius: 12,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: child,
+      );
     }
     return DecoratedBox(
       decoration: BoxDecoration(

@@ -73,10 +73,13 @@ class ThemeSkin {
     required this.preview,
     required this.headBg,
     required this.headTabBg,
+    required this.dynHeadBg,
+    required this.mineHeadBg,
     required this.tailBg,
     required this.iconMain,
     required this.iconDynamic,
     required this.iconMyself,
+    this.refresh,
   });
 
   factory ThemeSkin.fromJson(
@@ -135,7 +138,18 @@ class ThemeSkin {
       preview: assetPath(json['preview'] as String?, 'preview.jpg'),
       headBg: assetPath(json['head_bg'] as String?, 'head_bg.jpg'),
       headTabBg: assetPath(json['head_tab_bg'] as String?, 'head_tab_bg.jpg'),
+      dynHeadBg: assetPath(
+        json['dyn_head_bg'] as String?,
+        'dyn_head_bg.jpg',
+      ),
+      mineHeadBg: assetPath(
+        json['mine_head_bg'] as String?,
+        'mine_head_bg.jpg',
+      ),
       tailBg: assetPath(json['tail_bg'] as String?, 'tail_bg.jpg'),
+      refresh: json['refresh'] is Map
+          ? Map<String, dynamic>.from(json['refresh'] as Map)
+          : null,
       iconMain: assetPath(
         json['tail_icon_main'] as String?,
         'tail_icon_main.png',
@@ -190,10 +204,19 @@ class ThemeSkin {
   final String preview;
   final String headBg;
   final String headTabBg;
+
+  /// 动态页页头插画（1242×272）
+  final String dynHeadBg;
+
+  /// 我的页页头插画（1242×560）
+  final String mineHeadBg;
   final String tailBg;
   final String iconMain;
   final String iconDynamic;
   final String iconMyself;
+
+  /// 下拉刷新专属母题：`{motif, accent, accent2, soft}`（可缺省，按色板兜底）
+  final Map<String, dynamic>? refresh;
 
   bool get isDark => mode == 'dark';
 

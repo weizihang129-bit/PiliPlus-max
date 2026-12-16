@@ -9,6 +9,7 @@ import 'package:PiliPlus/common/widgets/player_bar.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/mine_tab_type.dart';
 import 'package:PiliPlus/models/common/nav_bar_config.dart';
+import 'package:PiliPlus/models/theme_skin.dart';
 import 'package:PiliPlus/pages/common/common_page.dart';
 import 'package:PiliPlus/pages/home/view.dart';
 import 'package:PiliPlus/pages/login/controller.dart';
@@ -24,6 +25,7 @@ import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/theme_skin_utils.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
@@ -77,6 +79,7 @@ class _MediaPageState extends CommonPageState<MinePage>
   Widget build(BuildContext context) {
     super.build(context);
     final secondary = theme.colorScheme.secondary;
+    final skin = ThemeSkinUtils.current;
     return Column(
       children: [
         Padding(
@@ -93,8 +96,8 @@ class _MediaPageState extends CommonPageState<MinePage>
                   padding: const .only(bottom: 150),
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
-                    _buildUserInfo(theme, secondary),
-                    _buildActions(secondary),
+                    _buildUserInfo(theme, secondary, skin),
+                    _buildActions(secondary, skin),
                     for (final tab in controller.mineTabs)
                       switch (tab) {
                         .favorite => Obx(_buildFav),
@@ -112,8 +115,65 @@ class _MediaPageState extends CommonPageState<MinePage>
     );
   }
 
-  Widget _buildActions(Color primary) {
-    return Row(
+  /// 主题装扮：统一的圆角卡片底托
+  Widget _skinCard(
+    ThemeSkin skin,
+    Widget child, {
+    EdgeInsets? margin,
+    EdgeInsets? padding,
+    double radius = 16,
+    double? alpha,
+  }) {
+    return Container(
+      margin: margin ?? const .fromLTRB(12, 8, 12, 4),
+      padding: padding,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: alpha == null ? skin.cardColor : skin.cardColor.withValues(alpha: alpha),
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: skin.isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.black.withValues(alpha: 0.04),
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: skin.isDark ? 0.22 : 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+
+  Widget _skinAvatar(ThemeSkin? skin, Widget avatar) {
+    if (skin == null) return avatar;
+    return Container(
+      padding: const EdgeInsets.all(2.5),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: skin.cardColor,
+        border: Border.all(
+          color: skin.tailSelected.withValues(alpha: 0.9),
+          width: 1.8,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: skin.isDark ? 0.35 : 0.16),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: avatar,
+    );
+  }
+
+  Widget _buildActions(Color primary, ThemeSkin? skin) {
+    final row = Row(
       mainAxisAlignment: .spaceEvenly,
       children: controller.list
           .map(
@@ -130,7 +190,7 @@ class _MediaPageState extends CommonPageState<MinePage>
                       mainAxisSize: .min,
                       mainAxisAlignment: .center,
                       children: [
-                        Icon(e.icon, color: primary),
+                        Icon(e.icon, color: skin?.tailSelected ?? primary),
                         Text(
                           e.title,
                           style: const TextStyle(fontSize: 13),
@@ -144,13 +204,21 @@ class _MediaPageState extends CommonPageState<MinePage>
           )
           .toList(),
     );
+    if (skin == null) return row;
+    return _skinCard(
+      skin,
+      row,
+      margin: const .fromLTRB(12, 10, 12, 2),
+      padding: const .symmetric(vertical: 4),
+    );
   }
 
   Widget get _buildHeaderActions {
     const iconSize = 22.0;
     const padding = EdgeInsets.all(8);
     const style = ButtonStyle(tapTargetSize: .shrinkWrap);
-    return PlayerBar(
+    final skin = ThemeSkinUtils.current;
+    final bar = PlayerBar(
       left: widget.showBackBtn
           ? const Padding(
               padding: EdgeInsets.only(left: 8),
@@ -226,9 +294,12 @@ class _MediaPageState extends CommonPageState<MinePage>
         ],
       ),
     );
+    if (skin == null) return bar;
+    // 主题装扮：工具栏图标统一用皮肤前景色，压在页头插画上对比稳定
+    return IconTheme.merge(data: IconThemeData(color: skin.fg), child: bar);
   }
 
-  Widget _buildUserInfo(ThemeData theme, Color secondary) {
+  Widget _buildUserInfo(ThemeData theme, Color secondary, ThemeSkin? skin) {
     final style = TextStyle(
       fontSize: theme.textTheme.titleMedium!.fontSize,
       fontWeight: FontWeight.bold,
@@ -243,7 +314,7 @@ class _MediaPageState extends CommonPageState<MinePage>
     final coinValStyle = TextStyle(
       fontSize: theme.textTheme.labelMedium!.fontSize,
       fontWeight: FontWeight.bold,
-      color: secondary,
+      color: skin?.tailSelected ?? secondary,
     );
     return Obx(() {
       final userInfo = controller.userInfo.value;
@@ -268,38 +339,41 @@ class _MediaPageState extends CommonPageState<MinePage>
               mainAxisSize: .min,
               children: [
                 const SizedBox(width: 20),
-                userInfo.face != null
-                    ? Stack(
-                        clipBehavior: .none,
-                        children: [
-                          NetworkImgLayer(
-                            src: userInfo.face,
-                            type: .avatar,
+                _skinAvatar(
+                  skin,
+                  userInfo.face != null
+                      ? Stack(
+                          clipBehavior: .none,
+                          children: [
+                            NetworkImgLayer(
+                              src: userInfo.face,
+                              type: .avatar,
+                              width: 55,
+                              height: 55,
+                            ),
+                            if (isVip)
+                              Positioned(
+                                right: -1,
+                                bottom: -2,
+                                child: SvgPicture.asset(
+                                  Assets.vipIcon,
+                                  height: 19,
+                                  semanticsLabel: "大会员",
+                                ),
+                              ),
+                          ],
+                        )
+                      : ClipOval(
+                          child: Image.asset(
                             width: 55,
                             height: 55,
+                            cacheHeight: 55.cacheSize(context),
+                            Assets.avatarPlaceHolder,
+                            semanticLabel: "默认头像",
                           ),
-                          if (isVip)
-                            Positioned(
-                              right: -1,
-                              bottom: -2,
-                              child: SvgPicture.asset(
-                                Assets.vipIcon,
-                                height: 19,
-                                semanticsLabel: "大会员",
-                              ),
-                            ),
-                        ],
-                      )
-                    : ClipOval(
-                        child: Image.asset(
-                          width: 55,
-                          height: 55,
-                          cacheHeight: 55.cacheSize(context),
-                          Assets.avatarPlaceHolder,
-                          semanticLabel: "默认头像",
                         ),
-                      ),
-                const SizedBox(width: 16),
+                ),
+                SizedBox(width: skin == null ? 16 : 14),
                 Expanded(
                   child: Column(
                     mainAxisSize: .min,
@@ -360,14 +434,21 @@ class _MediaPageState extends CommonPageState<MinePage>
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 225),
                         child: LinearProgressIndicator(
-                          minHeight: 2.25,
+                          minHeight: skin == null ? 2.25 : 3,
+                          borderRadius: skin == null
+                              ? null
+                              : const BorderRadius.all(Radius.circular(2)),
                           value: hasLevel
                               ? levelInfo.currentExp! / levelInfo.nextExp!
                               : 0,
-                          backgroundColor: theme.colorScheme.outline.withValues(
-                            alpha: 0.4,
+                          backgroundColor: skin == null
+                              ? theme.colorScheme.outline.withValues(
+                                  alpha: 0.4,
+                                )
+                              : skin.tailSelected.withValues(alpha: 0.16),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            skin?.tailSelected ?? secondary,
                           ),
-                          valueColor: AlwaysStoppedAnimation<Color>(secondary),
                           stopIndicatorColor: Colors.transparent,
                         ),
                       ),
@@ -378,36 +459,50 @@ class _MediaPageState extends CommonPageState<MinePage>
               ],
             ),
           ),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: .spaceEvenly,
-            children: [
-              _btn(
-                count: userStat.dynamicCount,
-                countStyle: style,
-                name: '动态',
-                labelStyle: labelStyle,
-                onTap: () => controller.push('memberDynamics'),
-              ),
-              _btn(
-                count: userStat.following,
-                countStyle: style,
-                name: '关注',
-                labelStyle: labelStyle,
-                onTap: () => controller.push('follow'),
-              ),
-              _btn(
-                count: userStat.follower,
-                countStyle: style,
-                name: '粉丝',
-                labelStyle: labelStyle,
-                onTap: () => controller.push('fan'),
-              ),
-            ],
+          SizedBox(height: skin == null ? 10 : 12),
+          _statsRow(
+            skin,
+            Row(
+              mainAxisAlignment: .spaceEvenly,
+              children: [
+                _btn(
+                  count: userStat.dynamicCount,
+                  countStyle: style,
+                  name: '动态',
+                  labelStyle: labelStyle,
+                  onTap: () => controller.push('memberDynamics'),
+                ),
+                _btn(
+                  count: userStat.following,
+                  countStyle: style,
+                  name: '关注',
+                  labelStyle: labelStyle,
+                  onTap: () => controller.push('follow'),
+                ),
+                _btn(
+                  count: userStat.follower,
+                  countStyle: style,
+                  name: '粉丝',
+                  labelStyle: labelStyle,
+                  onTap: () => controller.push('fan'),
+                ),
+              ],
+            ),
           ),
         ],
       );
     });
+  }
+
+  Widget _statsRow(ThemeSkin? skin, Widget row) {
+    if (skin == null) return row;
+    // 三栏统计原本靠 AspectRatio(1) 自带高度，进卡片后给个窄底托即可
+    return _skinCard(
+      skin,
+      Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: row),
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      alpha: 0.86,
+    );
   }
 
   Widget _btn({
@@ -545,13 +640,15 @@ class _MediaPageState extends CommonPageState<MinePage>
           child: Center(child: Text(errMsg, textAlign: .center)),
         );
     }
-    final secondary = theme.colorScheme.secondary;
-    return Column(
+    final skin = ThemeSkinUtils.current;
+    final accent = skin?.tailSelected ?? theme.colorScheme.secondary;
+    final section = Column(
       children: [
-        Divider(
-          height: 20,
-          color: theme.colorScheme.outline.withValues(alpha: 0.1),
-        ),
+        if (skin == null)
+          Divider(
+            height: 20,
+            color: theme.colorScheme.outline.withValues(alpha: 0.1),
+          ),
         ListTile(
           dense: true,
           onTap: onPushDetail,
@@ -567,13 +664,13 @@ class _MediaPageState extends CommonPageState<MinePage>
                   if (tabCtr.count != null)
                     TextSpan(
                       text: '${tabCtr.count}  ',
-                      style: TextStyle(color: secondary),
+                      style: TextStyle(color: accent),
                     ),
                   WidgetSpan(
                     child: Icon(
                       Icons.arrow_forward_ios,
                       size: 18,
-                      color: secondary,
+                      color: accent,
                     ),
                   ),
                 ],
@@ -588,6 +685,14 @@ class _MediaPageState extends CommonPageState<MinePage>
         ),
         child,
       ],
+    );
+    if (skin == null) return section;
+    return _skinCard(
+      skin,
+      section,
+      margin: const .fromLTRB(12, 6, 12, 4),
+      padding: const .only(bottom: 4),
+      radius: 18,
     );
   }
 }

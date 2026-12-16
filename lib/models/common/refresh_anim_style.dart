@@ -10,6 +10,9 @@ class RefreshAnimStyle {
   /// 每次刷新随机一款
   static const int random = 10;
 
+  /// 主题装扮接管（不落盘；皮肤激活时由 RefreshIndicator 内部指定）
+  static const int skinLinked = 100;
+
   /// 可选动画款数（1..9）
   static const int count = 9;
 

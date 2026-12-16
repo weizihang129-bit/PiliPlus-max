@@ -2,10 +2,14 @@ import 'dart:math' as math;
 import 'dart:typed_data' show Float64List;
 import 'dart:ui' as ui;
 
+import 'package:PiliPlus/models/common/refresh_anim_style.dart';
+import 'package:PiliPlus/models/theme_skin.dart';
+import 'package:PiliPlus/utils/theme_skin_utils.dart';
 import 'package:material_ui/material_ui.dart';
 
 part 'refresh_anim_styles.dart';
 part 'refresh_anim_styles2.dart';
+part 'refresh_anim_skin.dart';
 
 /// 下拉刷新动画的阶段（与 [RefreshAnimView] 配合）
 enum RefreshAnimPhase { pull, hold, refresh, done }
@@ -499,6 +503,30 @@ class RefreshAnimPainter extends CustomPainter {
     canvas
       ..save()
       ..translate(size.width / 2, size.height / 2);
+    if (style == RefreshAnimStyle.skinLinked) {
+      // 主题装扮接管：按当前皮肤配置绘制专属母题；皮肤已切走则安静退出
+      final skin = ThemeSkinUtils.current;
+      if (skin == null) {
+        canvas.restore();
+        return;
+      }
+      try {
+        _paintSkinRefresh(
+          canvas,
+          size,
+          s,
+          phase,
+          progress,
+          doneP,
+          refreshT,
+          now,
+          _skinSpec(skin),
+        );
+      } finally {
+        canvas.restore();
+      }
+      return;
+    }
     // 深色玻璃圆托：动画多为亮色霓虹/光晕，浮在浅色页面或浅色视频封面上会被吃掉，
     // 加一层深色圆底后在任何内容上都保持清晰，也与原版白色圆盘指示器占位一致。
     final double badgeA = phase == RefreshAnimPhase.pull

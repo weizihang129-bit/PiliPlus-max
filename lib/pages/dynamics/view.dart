@@ -3,6 +3,7 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamics_type.dart';
 import 'package:PiliPlus/models/common/dynamic/up_panel_position.dart';
 import 'package:PiliPlus/models/dynamics/up.dart';
+import 'package:PiliPlus/models/theme_skin.dart';
 import 'package:PiliPlus/pages/common/common_page.dart';
 import 'package:PiliPlus/pages/dynamics/controller.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/up_panel.dart';
@@ -10,6 +11,7 @@ import 'package:PiliPlus/pages/dynamics_create/view.dart';
 import 'package:PiliPlus/pages/dynamics_tab/view.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
+import 'package:PiliPlus/utils/theme_skin_utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' hide DraggableScrollableSheet;
 
@@ -29,34 +31,62 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
   @override
   bool get wantKeepAlive => true;
 
-  Widget _createDynamicBtn(ColorScheme colorScheme, {bool isRight = true}) =>
-      Container(
-        width: 34,
-        height: 34,
-        margin: isRight ? const .only(right: 16) : const .only(left: 16),
-        child: IconButton(
-          tooltip: '发布动态',
-          style: ButtonStyle(
-            padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-            backgroundColor: WidgetStatePropertyAll(
-              colorScheme.secondaryContainer,
+  Widget _createDynamicBtn(
+    ColorScheme colorScheme, {
+    bool isRight = true,
+    ThemeSkin? skin,
+  }) => Container(
+    width: 34,
+    height: 34,
+    margin: isRight ? const .only(right: 16) : const .only(left: 16),
+    decoration: skin == null
+        ? null
+        : BoxDecoration(
+            shape: BoxShape.circle,
+            color: skin.cardColor,
+            border: Border.all(
+              color: skin.tailSelected.withValues(alpha: 0.55),
+              width: 1.2,
             ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(
+                  alpha: skin.isDark ? 0.35 : 0.14,
+                ),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
-          onPressed: () => CreateDynPanel.onCreateDyn(context),
-          icon: Icon(
-            Icons.add,
-            size: 18,
-            color: colorScheme.onSecondaryContainer,
-          ),
+    child: IconButton(
+      tooltip: '发布动态',
+      style: ButtonStyle(
+        padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+        backgroundColor: WidgetStatePropertyAll(
+          skin == null ? colorScheme.secondaryContainer : Colors.transparent,
         ),
-      );
+      ),
+      onPressed: () => CreateDynPanel.onCreateDyn(context),
+      icon: Icon(
+        Icons.add,
+        size: 18,
+        color: skin == null
+            ? colorScheme.onSecondaryContainer
+            : skin.tailSelected,
+      ),
+    ),
+  );
 
-  Widget upPanelPart(ColorScheme colorScheme) {
+  Widget upPanelPart(ColorScheme colorScheme, ThemeSkin? skin) {
     final isTop = upPanelPosition == .top;
     final needBg = upPanelPosition.index > 2;
     return Material(
       type: needBg ? .canvas : .transparency,
-      color: needBg ? colorScheme.surface : null,
+      color: needBg
+          ? (skin == null
+                ? colorScheme.surface
+                : skin.cardColor.withValues(alpha: 0.94))
+          : null,
       child: SizedBox(
         width: isTop ? null : 64,
         height: isTop ? 76 : null,
@@ -116,6 +146,7 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
   Widget build(BuildContext context) {
     super.build(context);
     final colorScheme = ColorScheme.of(context);
+    final skin = ThemeSkinUtils.current;
 
     Widget? drawer;
     Widget? endDrawer;
@@ -134,34 +165,34 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
       case .top:
         child = Column(
           children: [
-            upPanelPart(colorScheme),
+            upPanelPart(colorScheme, skin),
             Expanded(child: child),
           ],
         );
-        actions = _createDynamicBtn(colorScheme);
+        actions = _createDynamicBtn(colorScheme, skin: skin);
       case .leftFixed:
         child = Row(
           children: [
-            upPanelPart(colorScheme),
+            upPanelPart(colorScheme, skin),
             Expanded(child: child),
           ],
         );
-        actions = _createDynamicBtn(colorScheme);
+        actions = _createDynamicBtn(colorScheme, skin: skin);
       case .rightFixed:
         child = Row(
           children: [
             Expanded(child: child),
-            upPanelPart(colorScheme),
+            upPanelPart(colorScheme, skin),
           ],
         );
-        actions = _createDynamicBtn(colorScheme);
+        actions = _createDynamicBtn(colorScheme, skin: skin);
       case .leftDrawer:
-        drawer = upPanelPart(colorScheme);
-        actions = _createDynamicBtn(colorScheme);
+        drawer = upPanelPart(colorScheme, skin);
+        actions = _createDynamicBtn(colorScheme, skin: skin);
         leading = const DrawerButton();
       case .rightDrawer:
-        endDrawer = upPanelPart(colorScheme);
-        leading = _createDynamicBtn(colorScheme, isRight: false);
+        endDrawer = upPanelPart(colorScheme, skin);
+        leading = _createDynamicBtn(colorScheme, isRight: false, skin: skin);
         actions = const EndDrawerButton();
     }
 
@@ -180,14 +211,33 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
                 isScrollable: true,
                 tabAlignment: .start,
                 dividerColor: Colors.transparent,
-                labelColor: colorScheme.primary,
-                indicatorColor: colorScheme.primary,
+                labelColor: skin == null ? colorScheme.primary : skin.fg,
+                indicatorColor: skin == null
+                    ? colorScheme.primary
+                    : skin.tailSelected,
+                indicatorSize: skin == null ? null : TabBarIndicatorSize.label,
+                indicator: skin == null
+                    ? null
+                    : UnderlineTabIndicator(
+                        borderSide: BorderSide(
+                          width: 3,
+                          color: skin.tailSelected,
+                        ),
+                        insets: const EdgeInsets.symmetric(horizontal: 6),
+                        borderRadius: const BorderRadius.all(
+                          Radius.circular(2),
+                        ),
+                      ),
                 controller: _dynamicsController.tabController,
-                unselectedLabelColor: colorScheme.onSurface,
-                labelStyle:
-                    TabBarTheme.of(context).labelStyle
-                        ?.copyWith(fontSize: 13) ??
-                    const TextStyle(fontSize: 13),
+                unselectedLabelColor: skin == null
+                    ? colorScheme.onSurface
+                    : skin.fg.withValues(alpha: 0.78),
+                labelStyle: skin == null
+                    ? (TabBarTheme.of(context).labelStyle?.copyWith(
+                            fontSize: 13,
+                          ) ??
+                          const TextStyle(fontSize: 13))
+                    : const TextStyle(fontSize: 13, fontWeight: .w600),
                 tabs: DynamicsTabType.values
                     .map((e) => Tab(text: e.label))
                     .toList(),

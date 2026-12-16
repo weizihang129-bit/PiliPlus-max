@@ -7,6 +7,7 @@ import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/main_layout.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
 import 'package:PiliPlus/common/widgets/theme_skin_bottom_bar.dart';
+import 'package:PiliPlus/common/widgets/theme_skin_header.dart';
 import 'package:PiliPlus/models/common/nav_bar_config.dart';
 import 'package:PiliPlus/pages/home/view.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
@@ -373,7 +374,7 @@ class _MainAppState extends PopScopeState<MainApp>
     if (skin != null &&
         !_mainController.useSideBar &&
         MediaQuery.isPortraitOf(context)) {
-      // 主题装扮：顶栏插画铺到状态栏后面，仅首页选中时显示
+      // 主题装扮：页头插画铺到状态栏后面，按当前选中页切换首页 / 动态 / 我的三种页头
       body = Stack(
         children: [
           Positioned(
@@ -381,36 +382,18 @@ class _MainAppState extends PopScopeState<MainApp>
             left: 0,
             right: 0,
             child: Obx(() {
-              final homeIndex = _mainController.navigationBars.indexOf(
-                NavigationBarType.home,
-              );
-              if (homeIndex == -1 ||
-                  _mainController.selectedIndex.value != homeIndex) {
+              final bars = _mainController.navigationBars;
+              final index = _mainController.selectedIndex.value;
+              if (index < 0 || index >= bars.length) {
                 return const SizedBox.shrink();
               }
+              final variant = switch (bars[index]) {
+                NavigationBarType.home => ThemeSkinHeaderVariant.home,
+                NavigationBarType.dynamics => ThemeSkinHeaderVariant.dynamics,
+                NavigationBarType.mine => ThemeSkinHeaderVariant.mine,
+              };
               return IgnorePointer(
-                child: Column(
-                  children: [
-                    Image.asset(
-                      skin.headBg,
-                      height: padding.top + Style.topBarHeight,
-                      width: double.infinity,
-                      fit: BoxFit.fill,
-                      filterQuality: FilterQuality.medium,
-                      gaplessPlayback: true,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                    ),
-                    Image.asset(
-                      skin.headTabBg,
-                      height: 46,
-                      width: double.infinity,
-                      fit: BoxFit.fill,
-                      filterQuality: FilterQuality.medium,
-                      gaplessPlayback: true,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                    ),
-                  ],
-                ),
+                child: ThemeSkinHeader(skin: skin, variant: variant),
               );
             }),
           ),

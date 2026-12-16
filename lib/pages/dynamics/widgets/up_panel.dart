@@ -9,6 +9,7 @@ import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/theme_skin_utils.dart';
 import 'package:PiliPlus/utils/up_unread.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -340,6 +341,25 @@ class _UpPanelState extends State<UpPanel> {
     // 当前选中的 UP：整格铺一层系统主题色作背景板（直角、无描边），内容保持原色
     final isSelected =
         !isAll && !isLive && currentMid != -1 && currentMid == item.mid;
+    final skin = ThemeSkinUtils.current;
+    if (skin != null && (isSelected || (isAll && currentMid == -1))) {
+      // 主题装扮：选中头像加卡片底托 + 主题强调色细环（与底栏图标、首页头像同一语言）
+      avatar = Container(
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: skin.cardColor,
+          border: Border.all(color: skin.tailSelected, width: 1.6),
+          boxShadow: [
+            BoxShadow(
+              color: skin.tailSelected.withValues(alpha: 0.35),
+              blurRadius: 5,
+            ),
+          ],
+        ),
+        child: avatar,
+      );
+    }
 
     return SizedBox(
       height: 76,
@@ -359,9 +379,20 @@ class _UpPanelState extends State<UpPanel> {
         // 选中只换背景板，头像与名字保持原有色彩（不要用前景层压色）
         child: DecoratedBox(
           decoration: isSelected
-              ? BoxDecoration(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.24),
-                )
+              ? (skin == null
+                    ? BoxDecoration(
+                        color: theme.colorScheme.primary.withValues(
+                          alpha: 0.24,
+                        ),
+                      )
+                    : BoxDecoration(
+                        color: skin.cardColor.withValues(alpha: 0.72),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: skin.tailSelected.withValues(alpha: 0.28),
+                          width: 1,
+                        ),
+                      ))
               : const BoxDecoration(),
           child: Column(
             spacing: 4,

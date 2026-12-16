@@ -15,7 +15,7 @@
 ![GitHub last commit](https://img.shields.io/github/last-commit/weizihang129-bit/PiliPlus-max)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
-**Current version: `2.2.1.60` (versionCode 2026120760)** · upstream baseline `tag 2.2.1`
+**Current version: `2.2.1.61` (versionCode 2026120761)** · upstream baseline `tag 2.2.1`
 
 </div>
 
@@ -104,13 +104,14 @@ Five areas: blocking and filtering, dynamics notifications, ranking feeds, AI su
 
 ### Theme skins
 
-- [x] 12 full skins (3 dark + 9 light): header artwork, capsule search bar, tab bar, page background, card background, bottom-bar artwork and 3 round icons cropped from the artwork; pick one in Settings → Theme Skins for an instant switch, or go back to "Default" to restore your own theme colour settings
+- [x] 12 full skins (3 dark + 9 light): Home, Dynamics and Mine pages plus pull-to-refresh are restyled as one set — Home (re-cropped header artwork with negative space, outlined + shadowed capsule search bar, round trays behind the bell/avatar, theme-coloured pill tab indicator, card-styled feed), Dynamics (header artwork, rule-based tab bar, "+" button tray, card-styled feed, skinned UP panel), Mine (header artwork, accent avatar ring, experience bar, card-styled stats/shortcuts/favourites) and bottom-bar artwork with 3 round icons cropped from the artwork; pick one in Settings → Theme Skins for an instant switch, or go back to "Default" to restore your own theme colour settings
+- [x] Pull-to-refresh skin link: while a skin is active, pull-to-refresh switches to that skin's own motif animation (12 Canvas-drawn motifs with a dual progress ring; milky glass tray on light skins, dark tray + accent ring on dark skins), shown as a take-over preview on the refresh-animation settings page; returning to "Default" restores the original 11 styles
 - [x] Artwork comes from high-rated Pixiv daily-ranking illustrations (2026-12-10 ~ 12-15), only cropped / scaled / colour-tinted / colour-sampled without altering the original works; each skin lists its illust_id, ranking date and position; copyright belongs to the original artists and is for personal use only
-- [x] **Video covers are untouched**: skins only change the UI shell — video cards always show each video's own cover; artwork on cards in the preview mock-ups is placeholder only
+- [x] **Video covers are untouched**: skins only change the UI shell (card radius/colour/outline/shadow, never the cover image) — video cards always show each video's own cover; artwork on cards in the preview mock-ups is placeholder only
 - [x] Follow system light/dark: dark system switches to a dark skin (Snowy Starlit Town / Violet Nocturne / Crimson Moon), light system restores the current or last light skin
 - [x] Daily rotation: rotates through the light skins once a day (the dark branch still uses a dark skin)
 - [x] Polish: readability safety zones in the top corners behind the status bar, seamless fades into the page background at the header/tab-bar and bottom-bar edges, accent ring inside bottom-bar icons, light grain to avoid banding; graceful fallback when an asset is missing
-- [x] Header / bottom-bar artwork is shown on phones in portrait (bottom navigation); on wide Windows desktop layouts with the side rail only the colour palette is applied
+- [x] Page-header / bottom-bar artwork is shown on phones in portrait (bottom navigation); on wide Windows desktop layouts with the side rail only the colour palette is applied
 
 ### Fixes
 

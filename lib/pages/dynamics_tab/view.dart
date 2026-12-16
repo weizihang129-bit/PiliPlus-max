@@ -10,6 +10,7 @@ import 'package:PiliPlus/pages/dynamics/widgets/dynamic_panel.dart';
 import 'package:PiliPlus/pages/dynamics_tab/controller.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/global_data.dart';
+import 'package:PiliPlus/utils/theme_skin_utils.dart';
 import 'package:PiliPlus/utils/waterfall.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
@@ -76,13 +77,15 @@ class _DynamicsTabPageState extends State<DynamicsTabPage>
   bool get _forceSingleColumn => widget.dynamicsType == .up;
 
   Widget _buildBody(LoadingState<List<DynamicItemModel>?> loadingState) {
+    final skin = ThemeSkinUtils.current;
     return switch (loadingState) {
       Loading() => dynSkeleton,
       Success(:final response) =>
         response != null && response.isNotEmpty
             ? GlobalData().dynamicsWaterfallFlow && !_forceSingleColumn
                   ? SliverMasonryGrid(
-                      crossAxisSpacing: 4,
+                      // 皮肤模式下每张卡片自带外边距，列间距收紧避免中间缝隙过宽
+                      crossAxisSpacing: skin == null ? 4 : 0,
                       gridDelegate: dynGridDelegate,
                       delegate: SliverChildBuilderDelegate(
                         (context, index) => _itemBuilder(response, index),

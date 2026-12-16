@@ -14,6 +14,7 @@ import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show BouncingScrollPhysicsExt;
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/theme_skin_utils.dart';
 import 'package:extended_nested_scroll_view/refresh.dart';
 import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:material_ui/material_ui.dart' hide RefreshIndicator;
@@ -392,8 +393,11 @@ class RefreshIndicatorState extends State<RefreshIndicator>
     _dragOffset = 0.0;
     _scaleController.value = 0.0;
     _positionController.value = 0.0;
-    // 每次下拉开始时按设置解析一次（随机模式每次重新抽）
-    _animStyle = RefreshAnimStyle.resolve(Pref.refreshAnimStyle);
+    // 每次下拉开始时按设置解析一次（随机模式每次重新抽）；
+    // 选中主题装扮时由皮肤接管，绘制该皮肤的专属刷新母题
+    _animStyle = ThemeSkinUtils.current != null
+        ? RefreshAnimStyle.skinLinked
+        : RefreshAnimStyle.resolve(Pref.refreshAnimStyle);
     return true;
   }
 

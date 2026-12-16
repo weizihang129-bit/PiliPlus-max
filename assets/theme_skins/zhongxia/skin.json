@@ -16,5 +16,16 @@
   "search_hole": "rgba(30,47,40,.42)",
   "mood": "浅色 · 仲夏果绿",
   "preview": "preview.jpg",
-  "credit": "插图 illust/153103832 · 2026-12-11 Pixiv 日榜第 4 位"
+  "head_bg": "head_bg.jpg",
+  "head_tab_bg": "head_tab_bg.jpg",
+  "dyn_head_bg": "dyn_head_bg.jpg",
+  "mine_head_bg": "mine_head_bg.jpg",
+  "tail_bg": "tail_bg.jpg",
+  "credit": "插图 illust/153103832 · 2026-12-11 Pixiv 日榜第 4 位",
+  "refresh": {
+    "motif": "melon",
+    "accent": "#ef5a7a",
+    "accent2": "#3fa866",
+    "soft": "#ffe08a"
+  }
 }

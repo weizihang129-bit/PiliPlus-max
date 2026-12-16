@@ -16,5 +16,16 @@
   "search_hole": "rgba(51,36,28,.42)",
   "mood": "浅色 · 暖橘奶油",
   "preview": "preview.jpg",
-  "credit": "插图 illust/153256362 · 2026-12-15 Pixiv 日榜第 6 位"
+  "head_bg": "head_bg.jpg",
+  "head_tab_bg": "head_tab_bg.jpg",
+  "dyn_head_bg": "dyn_head_bg.jpg",
+  "mine_head_bg": "mine_head_bg.jpg",
+  "tail_bg": "tail_bg.jpg",
+  "credit": "插图 illust/153256362 · 2026-12-15 Pixiv 日榜第 6 位",
+  "refresh": {
+    "motif": "paw",
+    "accent": "#e0653a",
+    "accent2": "#ffb27a",
+    "soft": "#fff0e0"
+  }
 }

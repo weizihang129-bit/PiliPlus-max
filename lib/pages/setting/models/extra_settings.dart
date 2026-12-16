@@ -29,6 +29,7 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/theme_skin_utils.dart';
 import 'package:PiliPlus/utils/update.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:file_picker/file_picker.dart';
@@ -112,7 +113,13 @@ List<SettingsModel> get extraSettings => [
   NormalModel(
     title: '下拉刷新动画',
     leading: const Icon(Icons.auto_awesome),
-    getSubtitle: () => RefreshAnimStyle.nameOf(Pref.refreshAnimStyle),
+    getSubtitle: () {
+      final skin = ThemeSkinUtils.current;
+      if (skin != null) {
+        return '主题装扮联动（${skin.name}）';
+      }
+      return RefreshAnimStyle.nameOf(Pref.refreshAnimStyle);
+    },
     onTap: (context, setState) => Get.toNamed('/refreshAnimSet'),
   ),
   const SwitchModel(
