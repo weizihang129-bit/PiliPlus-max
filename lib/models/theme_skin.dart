@@ -67,12 +67,16 @@ class ThemeSkin {
     required this.sub,
     required this.tail,
     required this.tailSelected,
+    required this.accent2,
+    required this.deep,
+    this.tailon,
+    this.badgefg,
     required this.searchBg,
     required this.searchFg,
     required this.searchHole,
     required this.preview,
     required this.headBg,
-    required this.headTabBg,
+    this.headTabBg,
     required this.dynHeadBg,
     required this.mineHeadBg,
     required this.tailBg,
@@ -92,6 +96,18 @@ class ThemeSkin {
       return '$basePath/$name';
     }
 
+    Color? optColor(String? v) =>
+        (v == null || v.isEmpty) ? null : parseSkinColor(v);
+    final fg = parseSkinColor(
+      json['color'] as String?,
+      fallback: const Color(0xFF212121),
+    );
+    final tailSelected = parseSkinColor(
+      json['tail_color_selected'] as String?,
+      fallback: const Color(0xFF2196F3),
+    );
+    final headTabRaw = json['head_tab_bg'] as String?;
+
     return ThemeSkin(
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
@@ -99,10 +115,7 @@ class ThemeSkin {
       mode: json['color_mode'] as String? ?? 'light',
       mood: json['mood'] as String? ?? '',
       credit: json['credit'] as String? ?? '',
-      fg: parseSkinColor(
-        json['color'] as String?,
-        fallback: const Color(0xFF212121),
-      ),
+      fg: fg,
       bg: parseSkinColor(
         json['color_second_page'] as String?,
         fallback: const Color(0xFFF5F5F5),
@@ -119,10 +132,14 @@ class ThemeSkin {
         json['tail_color'] as String?,
         fallback: const Color(0xFF666666),
       ),
-      tailSelected: parseSkinColor(
-        json['tail_color_selected'] as String?,
-        fallback: const Color(0xFF2196F3),
+      tailSelected: tailSelected,
+      accent2: parseSkinColor(
+        json['accent2'] as String?,
+        fallback: tailSelected,
       ),
+      deep: parseSkinColor(json['deep'] as String?, fallback: fg),
+      tailon: optColor(json['tailon'] as String?),
+      badgefg: optColor(json['badgefg'] as String?),
       searchBg: parseSkinColor(
         json['search_bg'] as String?,
         fallback: const Color(0xFFFFFFFF),
@@ -137,7 +154,9 @@ class ThemeSkin {
       ),
       preview: assetPath(json['preview'] as String?, 'preview.jpg'),
       headBg: assetPath(json['head_bg'] as String?, 'head_bg.jpg'),
-      headTabBg: assetPath(json['head_tab_bg'] as String?, 'head_tab_bg.jpg'),
+      headTabBg: (headTabRaw == null || headTabRaw.isEmpty)
+          ? null
+          : assetPath(headTabRaw, 'head_tab_bg.jpg'),
       dynHeadBg: assetPath(
         json['dyn_head_bg'] as String?,
         'dyn_head_bg.jpg',
@@ -192,6 +211,18 @@ class ThemeSkin {
   /// 底栏选中项（及主题强调）颜色
   final Color tailSelected;
 
+  /// 次级强调色（3.0：如动态 UP 栏「全部」头像渐变起点，缺省=tailSelected）
+  final Color accent2;
+
+  /// 深强调色（3.0：浅色主题的徽标文字/描边用色，缺省=fg）
+  final Color deep;
+
+  /// 底栏选中标签色（3.0 可选覆盖，缺省按 v3 规则派生）
+  final Color? tailon;
+
+  /// 徽标前景色（3.0 可选覆盖，缺省按 v3 规则派生）
+  final Color? badgefg;
+
   /// 搜索胶囊底色
   final Color searchBg;
 
@@ -203,12 +234,14 @@ class ThemeSkin {
 
   final String preview;
   final String headBg;
-  final String headTabBg;
 
-  /// 动态页页头插画（1242×272）
+  /// 首页标签行切图（2.0 旧皮肤用；3.0 首页页头为单图 1179×396，此字段为 null）
+  final String? headTabBg;
+
+  /// 动态页页头插画（1179×252）
   final String dynHeadBg;
 
-  /// 我的页页头插画（1242×560）
+  /// 我的页页头插画（1179×531）
   final String mineHeadBg;
   final String tailBg;
   final String iconMain;
@@ -219,6 +252,20 @@ class ThemeSkin {
   final Map<String, dynamic>? refresh;
 
   bool get isDark => mode == 'dark';
+
+  /// 底栏选中标签色：显式 tailon 优先；深色=强调色，浅色=强调色调暗到 84%
+  Color get tailOn =>
+      tailon ?? (isDark ? tailSelected : _shade(tailSelected, 0.84));
+
+  /// 徽标前景色：显式 badgefg 优先；深色=强调色，浅色=深强调色
+  Color get badgeFg => badgefg ?? (isDark ? tailSelected : deep);
+
+  static Color _shade(Color c, double f) => Color.fromARGB(
+    255,
+    (c.r * 255 * f).round().clamp(0, 255).toInt(),
+    (c.g * 255 * f).round().clamp(0, 255).toInt(),
+    (c.b * 255 * f).round().clamp(0, 255).toInt(),
+  );
 
   /// 卡片底色（半透明色先与页面底色混合，避免卡片透出下层内容）
   Color get cardColor => Color.alphaBlend(card, bg);

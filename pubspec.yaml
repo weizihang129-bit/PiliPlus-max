@@ -17,7 +17,7 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
 # update when release
-version: 2.2.1+2026120761
+version: 2.2.1+2026120762
 
 environment:
   sdk: ">=3.13.0"
@@ -272,18 +272,18 @@ flutter:
     - path: assets/images/paycoins/
     - path: assets/shaders/
     - path: assets/theme_skins/
-    - path: assets/theme_skins/xingye/
-    - path: assets/theme_skins/bohe/
-    - path: assets/theme_skins/chuxue/
-    - path: assets/theme_skins/nuanyang/
-    - path: assets/theme_skins/wanxia/
-    - path: assets/theme_skins/haifeng/
-    - path: assets/theme_skins/ziyue/
-    - path: assets/theme_skins/moye/
-    - path: assets/theme_skins/feibai/
-    - path: assets/theme_skins/xiaguang/
-    - path: assets/theme_skins/zhongxia/
-    - path: assets/theme_skins/nuanju/
+    - path: assets/theme_skins/miku/
+    - path: assets/theme_skins/reimu/
+    - path: assets/theme_skins/marisa/
+    - path: assets/theme_skins/saber/
+    - path: assets/theme_skins/rem/
+    - path: assets/theme_skins/sakura/
+    - path: assets/theme_skins/yorha/
+    - path: assets/theme_skins/erii/
+    - path: assets/theme_skins/kurumi/
+    - path: assets/theme_skins/violet/
+    - path: assets/theme_skins/frieren/
+    - path: assets/theme_skins/nezuko/
 
   fonts:
     - family: digital_id_num

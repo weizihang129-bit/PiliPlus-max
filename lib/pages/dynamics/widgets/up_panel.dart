@@ -278,13 +278,24 @@ class _UpPanelState extends State<UpPanel> {
     final isAll = item.mid == -1;
     void toMemberPage() => Get.toNamed('/member?mid=${item.mid}');
 
+    final skin = ThemeSkinUtils.current;
     Widget avatar;
     if (isAll) {
+      // 主题装扮：全部 UP 头像走 3.0 样张的 acc2→acc 对角渐变（未装皮肤保持原绿色）
       avatar = DecoratedBox(
-        decoration: const BoxDecoration(
-          shape: .circle,
-          color: Color(0xFF5CB67B),
-        ),
+        decoration: skin == null
+            ? const BoxDecoration(
+                shape: .circle,
+                color: Color(0xFF5CB67B),
+              )
+            : BoxDecoration(
+                shape: .circle,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [skin.accent2, skin.tailSelected],
+                ),
+              ),
         child: Image.asset(
           width: 38,
           height: 38,
@@ -341,7 +352,6 @@ class _UpPanelState extends State<UpPanel> {
     // 当前选中的 UP：整格铺一层系统主题色作背景板（直角、无描边），内容保持原色
     final isSelected =
         !isAll && !isLive && currentMid != -1 && currentMid == item.mid;
-    final skin = ThemeSkinUtils.current;
     if (skin != null && (isSelected || (isAll && currentMid == -1))) {
       // 主题装扮：选中头像加卡片底托 + 主题强调色细环（与底栏图标、首页头像同一语言）
       avatar = Container(

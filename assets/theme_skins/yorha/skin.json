@@ -1,0 +1,32 @@
+{
+  "id": "yorha",
+  "name": "2B",
+  "en": "YoRHa No.2 Type B",
+  "color_mode": "dark",
+  "color": "#f3f0e8",
+  "color_second_page": "#0d0e12",
+  "card_color": "rgba(255,255,255,.07)",
+  "sub_color": "rgba(243,240,232,.60)",
+  "tail_color": "#d8d3c8",
+  "tail_color_selected": "#9bb1cc",
+  "accent2": "#ede8dc",
+  "deep": "#d8d3c8",
+  "tail_icon_mode": "img",
+  "tail_icon_ani": false,
+  "search_bg": "rgba(8,9,13,.60)",
+  "search_fg": "#ffffff",
+  "search_hole": "rgba(255,255,255,.58)",
+  "mood": "深色 · 墨黑月白",
+  "preview": "preview.jpg",
+  "head_bg": "head_bg.jpg",
+  "dyn_head_bg": "dyn_head_bg.jpg",
+  "mine_head_bg": "mine_head_bg.jpg",
+  "tail_bg": "tail_bg.jpg",
+  "credit": "角色主题 3.0 · 2B（尼尔：自动人形）· 页头/图标原画 Pixiv PID 99895532 / 103326735 / 61647745 / 61434260 / 84781667 / 61989559 · 版权归原画师所有",
+  "refresh": {
+    "motif": "snow_moon",
+    "accent": "#a9bcd6",
+    "accent2": "#ede8dc",
+    "soft": "#ffffff"
+  }
+}

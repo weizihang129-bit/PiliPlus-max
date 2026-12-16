@@ -1,0 +1,32 @@
+{
+  "id": "kurumi",
+  "name": "时崎狂三",
+  "en": "Tokisaki Kurumi",
+  "color_mode": "dark",
+  "color": "#ffffff",
+  "color_second_page": "#150c11",
+  "card_color": "rgba(255,255,255,.08)",
+  "sub_color": "rgba(255,234,238,.62)",
+  "tail_color": "#f3d7dc",
+  "tail_color_selected": "#e63a50",
+  "accent2": "#f0c05a",
+  "deep": "#f3d7dc",
+  "tail_icon_mode": "img",
+  "tail_icon_ani": false,
+  "search_bg": "rgba(12,7,10,.58)",
+  "search_fg": "#ffffff",
+  "search_hole": "rgba(255,255,255,.60)",
+  "mood": "深色 · 暗夜绯金",
+  "preview": "preview.jpg",
+  "head_bg": "head_bg.jpg",
+  "dyn_head_bg": "dyn_head_bg.jpg",
+  "mine_head_bg": "mine_head_bg.jpg",
+  "tail_bg": "tail_bg.jpg",
+  "credit": "角色主题 3.0 · 时崎狂三（约会大作战）· 页头/图标原画 Pixiv PID 53256043 / 83705410 / 74448501 / 77483884 / 44662925 / 82181922 · 版权归原画师所有",
+  "refresh": {
+    "motif": "crimson_moon",
+    "accent": "#e63a50",
+    "accent2": "#f0c05a",
+    "soft": "#ffe9c9"
+  }
+}

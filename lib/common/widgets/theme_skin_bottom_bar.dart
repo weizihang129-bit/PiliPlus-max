@@ -37,6 +37,29 @@ class ThemeSkinBottomBar extends StatelessWidget {
             gaplessPlayback: true,
             errorBuilder: (_, _, _) => const SizedBox.shrink(),
           ),
+          // 底栏顶部高光线（样张 .tail::before：1.6px，acc50→acc85→acc50）
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 1.6,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      skin.tailSelected.withValues(alpha: 0),
+                      skin.tailSelected.withValues(alpha: 0.5),
+                      skin.tailSelected.withValues(alpha: 0.85),
+                      skin.tailSelected.withValues(alpha: 0.5),
+                      skin.tailSelected.withValues(alpha: 0),
+                    ],
+                    stops: const [0.0, 0.18, 0.5, 0.82, 1.0],
+                  ),
+                ),
+              ),
+            ),
+          ),
           Obx(() {
             final selectedIndex = controller.selectedIndex.value;
             final bars = controller.navigationBars;
@@ -60,33 +83,77 @@ class ThemeSkinBottomBar extends StatelessWidget {
       NavigationBarType.dynamics => skin.iconDynamic,
       NavigationBarType.mine => skin.iconMyself,
     };
-    final iconHeight = selected ? 40.0 : 36.0;
-    final icon = Image.asset(
-      iconPath,
-      height: iconHeight,
-      fit: BoxFit.contain,
-      filterQuality: FilterQuality.medium,
-      gaplessPlayback: true,
-      errorBuilder: (_, _, _) => SizedBox(height: iconHeight),
+    final iconHeight = selected ? 46.0 : 40.0;
+    // 选中：2px 强调色环 + 3.5px 白环(0.9) + 10px 强调色微光；未选：1px 强调色环(0.45) + 下投影
+    // 注意：Flutter 按 boxShadow 列表正序绘制（后者在上），与 CSS 声明顺序相反，故整体反排
+    final icon = DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        boxShadow: selected
+            ? [
+                BoxShadow(
+                  color: skin.tailSelected.withValues(alpha: 0.85),
+                  blurRadius: 10,
+                ),
+                BoxShadow(
+                  color: Colors.white.withValues(alpha: 0.9),
+                  spreadRadius: 3.5,
+                ),
+                BoxShadow(color: skin.tailSelected, spreadRadius: 2),
+              ]
+            : [
+                BoxShadow(
+                  color: skin.isDark
+                      ? Colors.black.withValues(alpha: 0.45)
+                      : skin.fg.withValues(alpha: 0.28),
+                  offset: const Offset(0, 2),
+                  blurRadius: 5,
+                ),
+                BoxShadow(
+                  color: skin.tailSelected.withValues(alpha: 0.45),
+                  spreadRadius: 1,
+                ),
+              ],
+      ),
+      child: SizedBox(
+        width: iconHeight,
+        height: iconHeight,
+        child: Image.asset(
+          iconPath,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.medium,
+          gaplessPlayback: true,
+          errorBuilder: (_, _, _) => SizedBox(height: iconHeight),
+        ),
+      ),
     );
     final label = Text(
       type.label,
       maxLines: 1,
       style: TextStyle(
-        fontSize: 11,
+        fontSize: 10.5,
         height: 1.1,
-        letterSpacing: 0.5,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-        color: selected ? skin.tailSelected : skin.tail,
-        shadows: [
-          Shadow(
-            color: skin.isDark
-                ? const Color(0xCC000000)
-                : const Color(0x99FFFFFF),
-            blurRadius: 3,
-            offset: const Offset(0, 1),
-          ),
-        ],
+        letterSpacing: 1.2,
+        fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
+        color: selected ? skin.tailOn : skin.tail,
+        shadows: selected
+            ? [
+                Shadow(
+                  color: skin.isDark
+                      ? const Color(0x80000000)
+                      : const Color(0xE6FFFFFF),
+                  blurRadius: 6,
+                ),
+              ]
+            : [
+                Shadow(
+                  color: skin.isDark
+                      ? const Color(0x99000000)
+                      : const Color(0x8CFFFFFF),
+                  blurRadius: skin.isDark ? 2 : 0,
+                  offset: const Offset(0, 1),
+                ),
+              ],
       ),
     );
     return Semantics(
@@ -104,22 +171,8 @@ class ThemeSkinBottomBar extends StatelessWidget {
               width: 64,
               child: Stack(
                 alignment: Alignment.center,
+                clipBehavior: Clip.none,
                 children: [
-                  if (selected)
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: skin.tailSelected.withValues(alpha: 0.55),
-                            blurRadius: 10,
-                            spreadRadius: 1,
-                          ),
-                        ],
-                      ),
-                    ),
                   if (type == NavigationBarType.dynamics)
                     _dynBadge(icon)
                   else

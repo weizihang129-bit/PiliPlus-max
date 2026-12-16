@@ -15,11 +15,10 @@ class ThemeSkinHeader extends StatelessWidget {
   final ThemeSkin skin;
   final ThemeSkinHeaderVariant variant;
 
-  /// 切图原始比例（px）
-  static const double _homeHeadAspect = 1242 / 272;
-  static const double _homeTabAspect = 1242 / 144;
-  static const double _dynAspect = 1242 / 272;
-  static const double _mineAspect = 1242 / 560;
+  /// 切图原始比例（px，角色主题 3.0：首页单图 1179×396 / 动态 1179×252 / 我的 1179×531）
+  static const double _homeHeadAspect = 1179 / 396;
+  static const double _dynAspect = 1179 / 252;
+  static const double _mineAspect = 1179 / 531;
 
   /// 我的页页头显示高度（与素材等比）
   static double mineHeightOf(BuildContext context) =>
@@ -42,13 +41,7 @@ class ThemeSkinHeader extends StatelessWidget {
     final double width = MediaQuery.sizeOf(context).width;
     switch (variant) {
       case ThemeSkinHeaderVariant.home:
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _img(skin.headBg, width, width / _homeHeadAspect),
-            _img(skin.headTabBg, width, width / _homeTabAspect),
-          ],
-        );
+        return _img(skin.headBg, width, width / _homeHeadAspect);
       case ThemeSkinHeaderVariant.dynamics:
         return _img(skin.dynHeadBg, width, width / _dynAspect);
       case ThemeSkinHeaderVariant.mine:

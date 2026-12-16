@@ -1,0 +1,32 @@
+{
+  "id": "sakura",
+  "name": "木之本樱",
+  "en": "Kinomoto Sakura",
+  "color_mode": "light",
+  "color": "#3e2530",
+  "color_second_page": "#fff7f3",
+  "card_color": "#ffffff",
+  "sub_color": "rgba(62,37,48,.58)",
+  "tail_color": "#8f4a5f",
+  "tail_color_selected": "#f06e9c",
+  "accent2": "#f2b24c",
+  "deep": "#8f4a5f",
+  "tail_icon_mode": "img",
+  "tail_icon_ani": false,
+  "search_bg": "rgba(255,255,255,.88)",
+  "search_fg": "#4a2c38",
+  "search_hole": "rgba(62,37,48,.42)",
+  "mood": "浅色 · 樱粉暖金",
+  "preview": "preview.jpg",
+  "head_bg": "head_bg.jpg",
+  "dyn_head_bg": "dyn_head_bg.jpg",
+  "mine_head_bg": "mine_head_bg.jpg",
+  "tail_bg": "tail_bg.jpg",
+  "credit": "角色主题 3.0 · 木之本樱（魔卡少女樱）· 页头/图标原画 Pixiv PID 67370693 / 43874194 / 25486471 / 90126891 / 67370693 / 43874194 · 版权归原画师所有",
+  "refresh": {
+    "motif": "peach",
+    "accent": "#f06e9c",
+    "accent2": "#f2b24c",
+    "soft": "#ffe1eb"
+  }
+}

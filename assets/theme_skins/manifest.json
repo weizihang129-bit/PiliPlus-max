@@ -3,88 +3,88 @@
   "updated": "2026-12-16",
   "skins": [
     {
-      "id": "xingye",
-      "name": "星夜雪町",
-      "en": "Snowlit Night",
+      "id": "miku",
+      "name": "初音未来",
+      "en": "Hatsune Miku",
+      "mode": "light",
+      "credit": "角色主题 3.0 · 初音未来（VOCALOID）· Pixiv 高人气原画"
+    },
+    {
+      "id": "reimu",
+      "name": "博丽灵梦",
+      "en": "Hakurei Reimu",
+      "mode": "light",
+      "credit": "角色主题 3.0 · 博丽灵梦（东方Project）· Pixiv 高人气原画"
+    },
+    {
+      "id": "marisa",
+      "name": "雾雨魔理沙",
+      "en": "Kirisame Marisa",
       "mode": "dark",
-      "credit": "插图 illust/153144393 · 2026-12-12 Pixiv 日榜第 4 位"
+      "credit": "角色主题 3.0 · 雾雨魔理沙（东方Project）· Pixiv 高人气原画"
     },
     {
-      "id": "bohe",
-      "name": "薄荷汽水",
-      "en": "Mint Soda",
+      "id": "saber",
+      "name": "Saber",
+      "en": "Artoria Pendragon",
       "mode": "light",
-      "credit": "插图 illust/153131190 · 2026-12-12 Pixiv 日榜第 10 位"
+      "credit": "角色主题 3.0 · Saber（Fate）· Pixiv 高人气原画"
     },
     {
-      "id": "chuxue",
-      "name": "初雪白蓝",
-      "en": "First Snow",
+      "id": "rem",
+      "name": "蕾姆",
+      "en": "Rem",
       "mode": "light",
-      "credit": "插图 illust/153120524 · 2026-12-12 Pixiv 日榜第 1 位"
+      "credit": "角色主题 3.0 · 蕾姆（Re:从零开始的异世界生活）· Pixiv 高人气原画"
     },
     {
-      "id": "nuanyang",
-      "name": "暖阳猫耳",
-      "en": "Sunlit Neko",
+      "id": "sakura",
+      "name": "木之本樱",
+      "en": "Kinomoto Sakura",
       "mode": "light",
-      "credit": "插图 illust/153044832 · 2026-12-10 Pixiv 日榜第 6 位"
+      "credit": "角色主题 3.0 · 木之本樱（魔卡少女樱）· Pixiv 高人气原画"
     },
     {
-      "id": "wanxia",
-      "name": "晚霞蜜桃",
-      "en": "Peach Dusk",
-      "mode": "light",
-      "credit": "插图 illust/153122912 · 2026-12-12 Pixiv 日榜第 5 位"
-    },
-    {
-      "id": "haifeng",
-      "name": "海风青橙",
-      "en": "Sea Breeze",
-      "mode": "light",
-      "credit": "插图 illust/153064905 · 2026-12-10 Pixiv 日榜第 10 位"
-    },
-    {
-      "id": "ziyue",
-      "name": "紫夜奇谭",
-      "en": "Violet Nocturne",
+      "id": "yorha",
+      "name": "2B",
+      "en": "YoRHa No.2 Type B",
       "mode": "dark",
-      "credit": "插图 illust/153263013 · 2026-12-15 Pixiv 日榜第 8 位"
+      "credit": "角色主题 3.0 · 2B（尼尔：自动人形）· Pixiv 高人气原画"
     },
     {
-      "id": "moye",
-      "name": "墨夜绯月",
-      "en": "Crimson Moon",
+      "id": "erii",
+      "name": "上杉绘梨衣",
+      "en": "Uesugi Erii",
       "mode": "dark",
-      "credit": "插图 illust/153247735 · 2026-12-15 Pixiv 日榜第 4 位"
+      "credit": "角色主题 3.0 · 上杉绘梨衣（龙族）· Pixiv 高人气原画"
     },
     {
-      "id": "feibai",
-      "name": "绯白双生",
-      "en": "Crimson & Ivory",
-      "mode": "light",
-      "credit": "插图 illust/153120525 · 2026-12-12 Pixiv 日榜第 7 位"
+      "id": "kurumi",
+      "name": "时崎狂三",
+      "en": "Tokisaki Kurumi",
+      "mode": "dark",
+      "credit": "角色主题 3.0 · 时崎狂三（约会大作战）· Pixiv 高人气原画"
     },
     {
-      "id": "xiaguang",
-      "name": "霞光梦境",
-      "en": "Dreamy Afterglow",
+      "id": "violet",
+      "name": "薇尔莉特",
+      "en": "Violet Evergarden",
       "mode": "light",
-      "credit": "插图 illust/153138008 · 2026-12-12 Pixiv 日榜第 8 位"
+      "credit": "角色主题 3.0 · 薇尔莉特（紫罗兰永恒花园）· Pixiv 高人气原画"
     },
     {
-      "id": "zhongxia",
-      "name": "仲夏果味",
-      "en": "Midsummer Melon",
+      "id": "frieren",
+      "name": "芙莉莲",
+      "en": "Frieren",
       "mode": "light",
-      "credit": "插图 illust/153103832 · 2026-12-11 Pixiv 日榜第 4 位"
+      "credit": "角色主题 3.0 · 芙莉莲（葬送的芙莉莲）· Pixiv 高人气原画"
     },
     {
-      "id": "nuanju",
-      "name": "暖橘午眠",
-      "en": "Tangerine Nap",
+      "id": "nezuko",
+      "name": "祢豆子",
+      "en": "Kamado Nezuko",
       "mode": "light",
-      "credit": "插图 illust/153256362 · 2026-12-15 Pixiv 日榜第 6 位"
+      "credit": "角色主题 3.0 · 祢豆子（鬼灭之刃）· Pixiv 高人气原画"
     }
   ]
 }
