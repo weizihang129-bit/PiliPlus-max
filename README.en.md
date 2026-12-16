@@ -15,7 +15,7 @@
 ![GitHub last commit](https://img.shields.io/github/last-commit/weizihang129-bit/PiliPlus-max)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
-**Current version: `2.2.1.61` (versionCode 2026120761)** · upstream baseline `tag 2.2.1`
+**Current version: `2.2.1.59` (versionCode 2026120759)** · upstream baseline `tag 2.2.1`
 
 </div>
 
@@ -176,16 +176,16 @@ Requirements: Flutter 3.47.9, JDK 17+, Android SDK build-tools 35+, Visual Studi
 
 ## Disclaimer
 
-This project is a personal, for-fun project for learning and testing only; delete it within 24 hours of downloading.
+This project is an individually developed third-party open-source client for learning, research and technical exchange only. It is **not affiliated with bilibili** in any way. All APIs come from publicly accessible endpoints of third-party platforms; the project does not host or distribute any video or audio content and provides no cracking or bypass of paid/membership restrictions. Please support the official service and use the official client.
 
-All APIs are collected from official public endpoints. No cracking, no bypassing of paid or membership restrictions, no hosting or distributing video content; please support the official service.
+Use of this project may put your account at risk. You must comply with the laws of the People's Republic of China and platform rules, and must not use it for commercial or unlawful purposes. Please read the full terms (non-official statement, intellectual property, open-source compliance, personal information, AI-generated content labelling, minors, infringement notices, limitation of liability and governing law): **[完整免责声明 DISCLAIMER.md](DISCLAIMER.md)** (Chinese, authoritative) / [English translation DISCLAIMER.en.md](DISCLAIMER.en.md).
 
-This project is not affiliated with bilibili, nor with upstream PiliPlus. Report issues here, not to the upstream authors.
-
-Upstream and this fork are both **GPL-3.0**: the root `LICENSE` comes from upstream unchanged, redistributions must stay open and keep the upstream copyright notices. UI and interaction design remain the work of the upstream authors; new code in this fork is released under the same licence.
+Upstream and this fork are both **GPL-3.0**: the root `LICENSE` comes from upstream unchanged; redistributions must stay open and keep the upstream copyright notices. UI and interaction design remain the work of the upstream authors; new code in this fork is released under the same licence.
 
 Thanks to the original author: [guozhigq/pilipala](https://github.com/guozhigq/pilipala)
 Thanks to the upstream authors: [orz12/PiliPalaX](https://github.com/orz12/PiliPalaX) and [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus)
+
+<br/>
 
 <br/>
 
