@@ -8,9 +8,9 @@ import 'package:PiliPlus/http/api.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
-import 'package:PiliPlus/http/member.dart';
 import 'package:PiliPlus/http/search.dart';
 import 'package:PiliPlus/services/ai_summary_service.dart';
+import 'package:PiliPlus/services/member_card_service.dart';
 import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/common/video/source_type.dart';
@@ -54,6 +54,11 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
 
   // up主粉丝数
   final Rx<MemberCardInfoData> userStat = MemberCardInfoData().obs;
+  // 名片请求去重 / 防串台
+  int? _userStatMid;
+  int _userStatAttemptAt = 0;
+  int _userStatReqId = 0;
+  static const int _userStatCooldownMs = 30 * 1000;
   // 关注状态 默认未关注
   late final Rx<RelationData> followStatus = Rx(RelationData());
   late final RxMap staffRelations = {}.obs;
@@ -219,16 +224,55 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
       if (res.data['code'] == 0) {
         staffRelations.addAll({'status': true, ...?res.data['data']});
       }
-    } else {
-      final mid = videoDetail.value.owner?.mid;
-      if (mid == null) {
+      return;
+    }
+    final owner = videoDetail.value.owner;
+    final mid = owner?.mid;
+    if (mid == null) {
+      return;
+    }
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (_userStatMid == mid) {
+      // 同一 UP 重复进入（切分P / 播单连播 / 重新加载）：
+      // 冷却期内已有数据就直接复用，避免反复请求名片触发风控
+      final hasData =
+          userStat.value.follower != null ||
+          userStat.value.archiveCount != null;
+      if (hasData && now - _userStatAttemptAt < _userStatCooldownMs) {
         return;
       }
-      final res = await MemberHttp.memberCardInfo(mid: mid);
-      if (res case Success(:final response)) {
-        userStat.value = response;
-      }
+    } else {
+      // 换 UP：清掉上一位的数据，避免短暂串台
+      _userStatMid = mid;
+      _userStatAttemptAt = 0;
+      userStat.value = MemberCardInfoData();
     }
+    _userStatAttemptAt = now;
+    final reqId = ++_userStatReqId;
+    bool isCurrent() => !isClosed && reqId == _userStatReqId;
+
+    // 1. 本地缓存：命中立刻显示，随后仍会静默刷新
+    final cached = MemberCardService.readCache(mid);
+    if (cached != null &&
+        isCurrent() &&
+        userStat.value.follower == null &&
+        userStat.value.archiveCount == null) {
+      userStat.value = cached;
+    }
+
+    // 2. 名片（失败自动重试一次）→ 仍失败则降级 relation/stat + 空间投稿
+    MemberCardInfoData? data;
+    try {
+      data = await MemberCardService.fetch(
+        mid,
+        name: owner?.name,
+        face: owner?.face,
+      );
+    } catch (_) {}
+    if (data == null || !isCurrent()) {
+      return;
+    }
+    userStat.value = data;
   }
 
   Future<void> queryAllStatus() async {

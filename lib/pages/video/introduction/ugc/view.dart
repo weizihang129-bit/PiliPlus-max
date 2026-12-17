@@ -906,11 +906,17 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
       () {
         final userStat = introController.userStat.value;
         final card = userStat.card;
-        // 名片接口失败时（服务端偶发拒绝），用视频详情里已有的 owner 兜底
-        // 头像与昵称，避免整块空白；粉丝数/视频数只有名片才有，拿不到就不显示，
-        // 不要假装成 0 粉丝 0 视频
+        // 名片接口失败时，用视频详情里已有的 owner 兜底头像与昵称；
+        // 粉丝数 / 视频数有几个显示几个（缓存或兜底接口可能只拿到其中一个），
+        // 一个都没有就留空，不要假装成 0 粉丝 0 视频
         final owner = introController.videoDetail.value.owner;
         final isVip = (card?.vip?.status ?? 0) > 0;
+        final statText = [
+          if (userStat.follower != null)
+            '${NumUtils.numFormat(userStat.follower)}粉丝',
+          if (userStat.archiveCount != null)
+            '${NumUtils.numFormat(userStat.archiveCount)}视频',
+        ].join('    ');
         return Row(
           spacing: 10,
           mainAxisSize: .min,
@@ -936,9 +942,9 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                         : null,
                   ),
                 ),
-                if (card != null)
+                if (statText.isNotEmpty)
                   Text(
-                    '${NumUtils.numFormat(userStat.follower)}粉丝    ${'${NumUtils.numFormat(userStat.archiveCount)}视频'}',
+                    statText,
                     style: TextStyle(fontSize: 12, color: colorScheme.outline),
                   ),
               ],

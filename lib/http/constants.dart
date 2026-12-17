@@ -20,3 +20,9 @@ abstract final class HttpString {
   static const String sponsorBlockBaseUrl = 'https://bsb.prts.cc';
   static const String sponsorBlockBackupUrl = 'https://bsb.mugendaimewtype.com';
 }
+
+/// `Options.extra` 中的内部请求标记。
+abstract final class RequestOptionKey {
+  /// 为 true 时，该请求失败不弹全局错误 toast（由调用方自行静默降级）。
+  static const String silent = 'silent';
+}

@@ -161,6 +161,10 @@ class AccountManager extends Interceptor {
   }
 
   static void toast(DioException err) {
+    // 调用方显式标记静默（兜底请求失败由业务自己降级，不打扰用户）
+    if (err.requestOptions.extra[RequestOptionKey.silent] == true) {
+      return;
+    }
     const skipShow = [
       'heartbeat',
       'history/report',

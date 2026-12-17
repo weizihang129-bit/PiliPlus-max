@@ -128,6 +128,7 @@ abstract final class MemberHttp {
     int? seasonId,
     int? seriesId,
     bool? includeCursor,
+    bool silent = false,
   }) async {
     final params = {
       'aid': ?aid,
@@ -158,6 +159,7 @@ abstract final class MemberHttp {
           'bili-http-engine': 'cronet',
           'user-agent': Constants.userAgentApp,
         },
+        extra: silent ? const {RequestOptionKey.silent: true} : null,
       ),
     );
     if (res.data['code'] == 0) {
@@ -325,10 +327,16 @@ abstract final class MemberHttp {
     }
   }
 
-  static Future<LoadingState<Map>> memberStat({int? mid}) async {
+  static Future<LoadingState<Map>> memberStat({
+    int? mid,
+    bool silent = false,
+  }) async {
     final res = await Request().get(
       Api.userStat,
       queryParameters: {'vmid': mid},
+      options: Options(
+        extra: silent ? const {RequestOptionKey.silent: true} : null,
+      ),
     );
     if (res.data['code'] == 0) {
       return Success(res.data['data']);
@@ -340,26 +348,36 @@ abstract final class MemberHttp {
   static Future<LoadingState<MemberCardInfoData>> memberCardInfo({
     int? mid,
   }) async {
-    final res = await Request().get(
-      Api.memberCardInfo,
-      queryParameters: {
-        'mid': mid,
-        'photo': false,
-      },
-      // 与同文件 memberInfo 对齐：裸请求（无 referer/origin/浏览器 UA）在登录态下
-      // 更容易被服务端打回（表现为 UP 主头像、粉丝数整块空白 + 弹「服务器异常」）
-      options: Options(
-        headers: {
-          'origin': 'https://www.bilibili.com',
-          'referer': 'https://www.bilibili.com/',
-          'user-agent': BrowserUa.pc,
+    try {
+      final res = await Request().get(
+        Api.memberCardInfo,
+        queryParameters: {
+          'mid': mid,
+          'photo': false,
         },
-      ),
-    );
-    if (res.data['code'] == 0) {
-      return Success(MemberCardInfoData.fromJson(res.data['data']));
-    } else {
-      return Error(res.data['message']);
+        // 与同文件 memberInfo 对齐：裸请求（无 referer/origin/浏览器 UA）在登录态下
+        // 更容易被服务端打回（表现为 UP 主头像、粉丝数整块空白 + 弹「服务器异常」）
+        options: Options(
+          headers: {
+            'origin': 'https://www.bilibili.com',
+            'referer': 'https://www.bilibili.com/',
+            'user-agent': BrowserUa.pc,
+          },
+        ),
+      );
+      final data = res.data;
+      if (data is Map && data['code'] == 0 && data['data'] is Map) {
+        return Success(
+          MemberCardInfoData.fromJson(
+            Map<String, dynamic>.from(data['data'] as Map),
+          ),
+        );
+      }
+      return Error(data is Map ? data['message']?.toString() : '请求失败');
+    } catch (e) {
+      // 412 风控页、非 JSON 响应、解析异常等统一收敛成 Error，
+      // 避免抛到调用方导致「粉丝数 / 视频数」静默消失
+      return Error(e.toString());
     }
   }
 
@@ -371,6 +389,7 @@ abstract final class MemberHttp {
     String? keyword,
     String? specialType, // e.g. 'charging'
     ArchiveOrderTypeWeb order = .pubdate,
+    bool silent = false,
   }) async {
     String dmImgStr = Utils.base64EncodeRandomString(16, 64);
     String dmCoverImgStr = Utils.base64EncodeRandomString(32, 128);
@@ -399,6 +418,7 @@ abstract final class MemberHttp {
           HttpHeaders.refererHeader: '${HttpString.spaceBaseUrl}/$mid',
           'origin': HttpString.spaceBaseUrl,
         },
+        extra: silent ? const {RequestOptionKey.silent: true} : null,
       ),
     );
     if (res.data['code'] == 0) {
