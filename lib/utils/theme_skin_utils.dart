@@ -3,7 +3,6 @@ import 'dart:ui' show PlatformDispatcher;
 
 import 'package:PiliPlus/models/theme_skin.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
-import 'package:collection/collection.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 
@@ -12,6 +11,9 @@ import 'package:material_ui/material_ui.dart';
 /// 素材位于 `assets/theme_skins/`：`manifest.json` 为索引，每套皮肤一个
 /// 子目录（`skin.json` + 顶栏/底栏/图标/预览图）。素材缺失或损坏时安静
 /// 退回默认外观，不影响原有主题色逻辑。
+///
+/// 皮肤不改变应用的深浅模式：浅色模式只套用浅色皮肤，深色模式只套用
+/// 深色皮肤；深浅切换始终由「外观 → 主题模式」决定。
 abstract final class ThemeSkinUtils {
   static const String assetRoot = 'assets/theme_skins';
   static const String defaultId = 'default';
@@ -79,55 +81,51 @@ abstract final class ThemeSkinUtils {
     return light[days.abs() % light.length];
   }
 
-  static ThemeSkin? _resolveSelected({required bool rotate}) {
-    final stored = byId(Pref.themeSkin);
-    if (stored == null) return null; // 默认外观
-    if (stored.isDark) return stored;
-    if (rotate && Pref.themeSkinDailyRotate) {
-      return _rotate(lightSkins, stored);
+  /// 浅色模式槽位：只取浅色皮肤（最近选择的优先）
+  static ThemeSkin? _resolveLight({required bool rotate}) {
+    ThemeSkin? skin = byId(Pref.themeSkin);
+    if (skin == null || skin.isDark) {
+      skin = byId(Pref.themeSkinLight);
     }
-    return stored;
+    if (skin == null || skin.isDark) return null; // 没选过浅色皮肤：默认外观
+    if (rotate && Pref.themeSkinDailyRotate) {
+      return _rotate(lightSkins, skin);
+    }
+    return skin;
+  }
+
+  /// 深色模式槽位：只取深色皮肤（最近选择的优先）
+  static ThemeSkin? _resolveDark() {
+    final last = byId(Pref.themeSkin);
+    if (last != null && last.isDark) return last;
+    final dark = byId(Pref.themeSkinDark);
+    if (dark != null && dark.isDark) return dark;
+    return null; // 没选过深色皮肤：默认外观
   }
 
   /// 指定明暗槽位应套用的皮肤（供 `MyApp.getAllTheme()` 使用）。
   ///
-  /// - 未选皮肤 / 默认外观：返回 null（沿用原主题色逻辑）
-  /// - 未开启「跟随系统」：明暗两个槽位都用所选皮肤
-  /// - 开启「跟随系统」：浅色槽用浅色皮肤（选中的浅色皮肤，或上次的浅色
-  ///   皮肤），深色槽用深色皮肤（选中的深色皮肤，否则第一套深色皮肤）
+  /// 只返回与槽位同明暗的皮肤：浅色槽只取浅色皮肤，深色槽只取深色皮肤；
+  /// 没选过 / 素材缺失时返回 null（沿用原主题色逻辑）。
+  /// 皮肤不改变应用的深浅模式，深浅切换始终由「外观 → 主题模式」决定。
   static ThemeSkin? forBrightness(Brightness brightness) {
     if (!_loaded || skins.isEmpty) return null;
-    if (!Pref.themeSkinFollowSystem) {
-      return _resolveSelected(rotate: true);
-    }
-    final stored = byId(Pref.themeSkin);
-    if (stored == null) return null;
-    if (brightness == Brightness.dark) {
-      if (stored.isDark) return stored;
-      return darkSkins.firstOrNull ?? stored;
-    }
-    if (!stored.isDark) {
-      return Pref.themeSkinDailyRotate
-          ? _rotate(lightSkins, stored)
-          : stored;
-    }
-    final lastLight = byId(Pref.themeSkinLight);
-    if (lastLight != null && !lastLight.isDark) return lastLight;
-    return lightSkins.firstOrNull ?? stored;
+    return brightness == Brightness.dark
+        ? _resolveDark()
+        : _resolveLight(rotate: true);
   }
+
+  /// 当前实际生效的深浅（主题模式深色 / 浅色 / 跟随系统取系统亮度）。
+  static bool get isDarkNow => switch (Pref.themeMode) {
+    ThemeMode.dark => true,
+    ThemeMode.light => false,
+    ThemeMode.system =>
+      PlatformDispatcher.instance.platformBrightness == Brightness.dark,
+  };
 
   /// 当前实际生效的皮肤（顶栏/底栏绘制与设置页展示用）。
   static ThemeSkin? get current {
     if (!_loaded || skins.isEmpty) return null;
-    final dark = switch (Pref.themeMode) {
-      ThemeMode.dark => true,
-      ThemeMode.light => false,
-      ThemeMode.system =>
-        PlatformDispatcher.instance.platformBrightness == Brightness.dark,
-    };
-    if (!Pref.themeSkinFollowSystem) {
-      return _resolveSelected(rotate: true);
-    }
-    return forBrightness(dark ? Brightness.dark : Brightness.light);
+    return forBrightness(isDarkNow ? Brightness.dark : Brightness.light);
   }
 }

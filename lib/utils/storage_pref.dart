@@ -107,21 +107,19 @@ abstract final class Pref {
     _ => ThemeMode.system,
   };
 
-  /// 主题装扮：当前皮肤 id（空串 / `default` 表示默认外观）
+  /// 主题装扮：最近选择的皮肤 id（空串 / `default` 表示默认外观）
   static String get themeSkin =>
       _setting.get(SettingBoxKey.themeSkin, defaultValue: '');
 
-  /// 主题装扮：上次选中的浅色皮肤 id（深色分支回退用）
+  /// 主题装扮：浅色模式槽位的皮肤 id
   static String get themeSkinLight =>
       _setting.get(SettingBoxKey.themeSkinLight, defaultValue: '');
 
-  /// 主题装扮：跟随系统深浅色自动切换皮肤
-  static bool get themeSkinFollowSystem => _setting.get(
-    SettingBoxKey.themeSkinFollowSystem,
-    defaultValue: false,
-  );
+  /// 主题装扮：深色模式槽位的皮肤 id
+  static String get themeSkinDark =>
+      _setting.get(SettingBoxKey.themeSkinDark, defaultValue: '');
 
-  /// 主题装扮：每日在浅色套装里轮换
+  /// 主题装扮：每日在浅色套装里轮换（浅色模式生效）
   static bool get themeSkinDailyRotate => _setting.get(
     SettingBoxKey.themeSkinDailyRotate,
     defaultValue: false,

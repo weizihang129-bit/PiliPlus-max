@@ -5,10 +5,14 @@ import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/theme_skin_utils.dart';
+import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 主题装扮选择页：整套皮肤（顶栏 / 搜索条 / 标签栏 / 页面底色 / 底栏 / 底栏图标）。
+///
+/// 浅色与深色模式分别记住各自槽位的皮肤；皮肤不改动应用的深浅模式，
+/// 深浅切换始终由「外观 → 主题模式」决定。
 class ThemeSkinSelectPage extends StatefulWidget {
   const ThemeSkinSelectPage({super.key});
 
@@ -17,17 +21,33 @@ class ThemeSkinSelectPage extends StatefulWidget {
 }
 
 class _ThemeSkinSelectPageState extends State<ThemeSkinSelectPage> {
-  late String _selectedId;
-  late bool _followSystem;
+  /// 浅色 / 深色模式各自的皮肤槽位（空串 = 默认外观）
+  late String _lightId;
+  late String _darkId;
   late bool _dailyRotate;
 
   @override
   void initState() {
     super.initState();
-    _selectedId =
-        ThemeSkinUtils.byId(Pref.themeSkin)?.id ?? ThemeSkinUtils.defaultId;
-    _followSystem = Pref.themeSkinFollowSystem;
+    _lightId = _storedLightId();
+    _darkId = _storedDarkId();
     _dailyRotate = Pref.themeSkinDailyRotate;
+  }
+
+  static String _storedLightId() {
+    for (final id in [Pref.themeSkin, Pref.themeSkinLight]) {
+      final skin = ThemeSkinUtils.byId(id);
+      if (skin != null && !skin.isDark) return skin.id;
+    }
+    return '';
+  }
+
+  static String _storedDarkId() {
+    for (final id in [Pref.themeSkin, Pref.themeSkinDark]) {
+      final skin = ThemeSkinUtils.byId(id);
+      if (skin != null && skin.isDark) return skin.id;
+    }
+    return '';
   }
 
   void _refresh() {
@@ -36,19 +56,36 @@ class _ThemeSkinSelectPageState extends State<ThemeSkinSelectPage> {
   }
 
   Future<void> _onSelect(ThemeSkin? skin) async {
-    final id = skin?.id ?? ThemeSkinUtils.defaultId;
-    if (id == _selectedId) return;
-    setState(() => _selectedId = id);
-    await GStorage.setting.put(SettingBoxKey.themeSkin, skin?.id ?? '');
-    if (skin != null && !skin.isDark) {
-      await GStorage.setting.put(SettingBoxKey.themeSkinLight, skin.id);
+    if (skin == null) {
+      // 默认外观：清空浅色 / 深色两个槽位
+      if (_lightId.isEmpty && _darkId.isEmpty) return;
+      setState(() {
+        _lightId = '';
+        _darkId = '';
+      });
+      await GStorage.setting.put(SettingBoxKey.themeSkin, '');
+      await GStorage.setting.put(SettingBoxKey.themeSkinLight, '');
+      await GStorage.setting.put(SettingBoxKey.themeSkinDark, '');
+      _refresh();
+      return;
     }
-    _refresh();
-  }
-
-  Future<void> _onFollowSystemChanged(bool value) async {
-    setState(() => _followSystem = value);
-    await GStorage.setting.put(SettingBoxKey.themeSkinFollowSystem, value);
+    if (skin.isDark) {
+      if (_darkId == skin.id) return;
+      setState(() => _darkId = skin.id);
+      await GStorage.setting.put(SettingBoxKey.themeSkin, skin.id);
+      await GStorage.setting.put(SettingBoxKey.themeSkinDark, skin.id);
+      if (!ThemeSkinUtils.isDarkNow) {
+        SmartDialog.showToast('已设为深色模式皮肤，切到深色模式后生效');
+      }
+    } else {
+      if (_lightId == skin.id) return;
+      setState(() => _lightId = skin.id);
+      await GStorage.setting.put(SettingBoxKey.themeSkin, skin.id);
+      await GStorage.setting.put(SettingBoxKey.themeSkinLight, skin.id);
+      if (ThemeSkinUtils.isDarkNow) {
+        SmartDialog.showToast('已设为浅色模式皮肤，切到浅色模式后生效');
+      }
+    }
     _refresh();
   }
 
@@ -63,7 +100,8 @@ class _ThemeSkinSelectPageState extends State<ThemeSkinSelectPage> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final skins = ThemeSkinUtils.skins;
-    final selectedSkin = ThemeSkinUtils.byId(_selectedId);
+    final current = ThemeSkinUtils.current;
+    final modeLabel = ThemeSkinUtils.isDarkNow ? '深色模式' : '浅色模式';
     final hintStyle = theme.textTheme.labelMedium?.copyWith(
       color: colorScheme.outline,
       height: 1.5,
@@ -80,7 +118,8 @@ class _ThemeSkinSelectPageState extends State<ThemeSkinSelectPage> {
             child: Text(
               '整套更换首页顶栏、动态/我的页头插画、搜索条、标签栏、页面底色、'
               '卡片、底栏、底栏图标与下拉刷新动画。'
-              '选了皮肤后以皮肤配色为准，切回「默认外观」即恢复原主题色设置。',
+              '皮肤不改动应用的深浅模式：浅色模式只套用浅色皮肤，深色模式只套用深色皮肤，'
+              '深浅切换由「外观 → 主题模式」决定；切回「默认外观」即恢复原主题色设置。',
               style: hintStyle,
             ),
           ),
@@ -106,14 +145,16 @@ class _ThemeSkinSelectPageState extends State<ThemeSkinSelectPage> {
                 itemBuilder: (context, index) {
                   if (index == 0) {
                     return _DefaultSkinCard(
-                      selected: _selectedId == ThemeSkinUtils.defaultId,
+                      selected: _lightId.isEmpty && _darkId.isEmpty,
                       onTap: () => _onSelect(null),
                     );
                   }
                   final skin = skins[index - 1];
                   return _SkinCard(
                     skin: skin,
-                    selected: _selectedId == skin.id,
+                    selected: skin.isDark
+                        ? _darkId == skin.id
+                        : _lightId == skin.id,
                     onTap: () => _onSelect(skin),
                   );
                 },
@@ -121,23 +162,19 @@ class _ThemeSkinSelectPageState extends State<ThemeSkinSelectPage> {
             ),
           const SizedBox(height: 8),
           SwitchListTile(
-            value: _followSystem,
-            onChanged: _onFollowSystemChanged,
-            title: const Text('跟随系统深浅色'),
-            subtitle: const Text('系统深色时切到深色皮肤，浅色时用当前浅色皮肤'),
-          ),
-          SwitchListTile(
             value: _dailyRotate,
             onChanged: _onDailyRotateChanged,
             title: const Text('每日轮换'),
-            subtitle: const Text('每天自动换一套浅色皮肤（深色分支仍用深色皮肤）'),
+            subtitle: const Text('每天自动换一套浅色皮肤（浅色模式生效）'),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
             child: Text(
-              selectedSkin == null
-                  ? '当前：默认外观（沿用应用主题设置）'
-                  : '当前皮肤：${selectedSkin.name} · ${selectedSkin.credit}\n'
+              current == null
+                  ? '当前（$modeLabel）：默认外观（沿用应用主题设置）\n'
+                        '浅色与深色模式分别记住所选皮肤；皮肤不改动应用的深浅模式。'
+                  : '当前（$modeLabel）：${current.name} · ${current.credit}\n'
+                        '浅色与深色模式分别记住所选皮肤；皮肤不改动应用的深浅模式。'
                         '素材仅做裁剪与取色适配，版权归原画师所有，仅限个人自用。',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: colorScheme.outline,

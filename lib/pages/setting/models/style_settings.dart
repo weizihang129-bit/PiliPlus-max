@@ -375,11 +375,9 @@ List<SettingsModel> get styleSettings => [
     leading: const Icon(Icons.palette_outlined),
     title: '主题装扮',
     getSubtitle: () {
-      final skin = ThemeSkinUtils.byId(Pref.themeSkin);
+      final skin = ThemeSkinUtils.current;
       if (skin == null) return '当前：默认外观';
-      final extra = Pref.themeSkinFollowSystem
-          ? ' · 跟随系统'
-          : (Pref.themeSkinDailyRotate && !skin.isDark ? ' · 每日轮换' : '');
+      final extra = Pref.themeSkinDailyRotate && !skin.isDark ? ' · 每日轮换' : '';
       return '当前：${skin.name}$extra';
     },
   ),
