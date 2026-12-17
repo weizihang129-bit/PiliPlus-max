@@ -15,7 +15,7 @@
 ![GitHub last commit](https://img.shields.io/github/last-commit/weizihang129-bit/PiliPlus-max)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
-**Current version: `2.2.1.65` (versionCode 2026120765)** · upstream baseline `tag 2.2.1`
+**Current version: `2.2.1.66` (versionCode 2026120766)** · upstream baseline `tag 2.2.1`
 
 </div>
 
@@ -104,12 +104,13 @@ Five areas: blocking and filtering, dynamics notifications, ranking feeds, AI su
 
 ### Theme skins
 
-- [x] 12 full skins (3 dark + 9 light): Home, Dynamics and Mine pages plus pull-to-refresh are restyled as one set — Home (re-cropped header artwork with negative space, outlined + shadowed capsule search bar, round trays behind the bell/avatar, theme-coloured pill tab indicator, card-styled feed), Dynamics (header artwork, rule-based tab bar, "+" button tray, card-styled feed, skinned UP panel), Mine (header artwork, accent avatar ring, experience bar, card-styled stats/shortcuts/favourites) and bottom-bar artwork with 3 round icons cropped from the artwork; pick one in Settings → Theme Skins for an instant switch, or go back to "Default" to restore your own theme colour settings
-- [x] Pull-to-refresh skin link: while a skin is active, pull-to-refresh switches to that skin's own motif animation (12 Canvas-drawn motifs with a dual progress ring; milky glass tray on light skins, dark tray + accent ring on dark skins), shown as a take-over preview on the refresh-animation settings page; returning to "Default" restores the original 11 styles
+- [x] 12 full skins (**each ships both a light and a dark form**): Home, Dynamics and Mine pages plus pull-to-refresh are restyled as one set — Home (re-cropped header artwork with negative space, outlined + shadowed capsule search bar, round trays behind the bell/avatar, theme-coloured pill tab indicator, card-styled feed), Dynamics (header artwork, rule-based tab bar, "+" button tray, card-styled feed, skinned UP panel), Mine (full-bleed header artwork, accent avatar ring, experience bar, card-styled stats/shortcuts/favourites, translucent capsule tray and text shadows in the header action area) and bottom-bar artwork with 3 round icons cropped from the artwork; picking a skin in Settings → Theme Skins selects its light and dark forms together — the light form applies in light mode and the dark form in dark mode, and list cards / previews follow the current mode; go back to "Default" to restore your own theme colour settings
+- [x] Header / bottom-bar artwork is re-cropped per skin at the original aspect ratio and fills edge to edge: 6 header images per skin (Home / Dynamics / Mine + bottom bar, one set each for light and dark); every crop was checked for composition and character framing, with no faded or blurred side patches to pad the edges
+- [x] Pull-to-refresh skin link: while a skin is active, pull-to-refresh switches to that skin's own motif animation (12 Canvas-drawn motifs with a dual progress ring; milky glass tray in the light form, dark tray + accent ring in the dark form), shown as a take-over preview on the refresh-animation settings page; returning to "Default" restores the original 11 styles
 - [x] Artwork comes from high-rated Pixiv daily-ranking illustrations (2026-12-10 ~ 12-15), only cropped / scaled / colour-tinted / colour-sampled without altering the original works; each skin lists its illust_id, ranking date and position; copyright belongs to the original artists and is for personal use only
 - [x] **Video covers are untouched**: skins only change the UI shell (card radius/colour/outline/shadow, never the cover image) — video cards always show each video's own cover; artwork on cards in the preview mock-ups is placeholder only
-- [x] Follow system light/dark: dark system switches to a dark skin (Snowy Starlit Town / Violet Nocturne / Crimson Moon), light system restores the current or last light skin
-- [x] Daily rotation: rotates through the light skins once a day (the dark branch still uses a dark skin)
+- [x] Light / dark dual forms: every skin carries its own light and dark palette, header artwork and bottom bar (plain light form + `_dark` form); the same skin uses its light form in light mode and its dark form in dark mode. "Appearance → Theme mode" (light / dark / follow system) can be switched at any time; with "follow system" the skin follows the system brightness between its two forms
+- [x] Daily rotation: rotates through the skins once a day (both light and dark forms of all 12 skins work)
 - [x] Polish: readability safety zones in the top corners behind the status bar, seamless fades into the page background at the header/tab-bar and bottom-bar edges, accent ring inside bottom-bar icons, light grain to avoid banding; graceful fallback when an asset is missing
 - [x] Page-header / bottom-bar artwork is shown on phones in portrait (bottom navigation); on wide Windows desktop layouts with the side rail only the colour palette is applied
 

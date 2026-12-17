@@ -86,9 +86,17 @@ class ThemeSkin {
     this.refresh,
   });
 
+  /// `skin.json` 是否为双形态（顶层公共元数据 + `light` / `dark` 两个子块）。
+  static bool isDualJson(Map<String, dynamic> json) =>
+      json['light'] is Map && json['dark'] is Map;
+
+  /// [dark] 为 null 时按旧单形态皮肤解析（顶层扁平字段）；非 null 时表示
+  /// 读取双形态皮肤的对应变体：`light` / `dark` 子块覆盖顶层的色板与素材，
+  /// 顶层继续提供 id / name / en / mood / credit / 底栏徽章等公共字段。
   factory ThemeSkin.fromJson(
     Map<String, dynamic> json, {
     required String basePath,
+    bool? dark,
   }) {
     String assetPath(String? rel, String fallback) {
       final name = (rel == null || rel.isEmpty) ? fallback : rel;
@@ -98,87 +106,94 @@ class ThemeSkin {
 
     Color? optColor(String? v) =>
         (v == null || v.isEmpty) ? null : parseSkinColor(v);
+    var src = json;
+    if (dark != null) {
+      final variant = json[dark ? 'dark' : 'light'];
+      if (variant is Map) {
+        src = <String, dynamic>{...json, ...Map<String, dynamic>.from(variant)};
+      }
+    }
     final fg = parseSkinColor(
-      json['color'] as String?,
+      src['color'] as String?,
       fallback: const Color(0xFF212121),
     );
     final tailSelected = parseSkinColor(
-      json['tail_color_selected'] as String?,
+      src['tail_color_selected'] as String?,
       fallback: const Color(0xFF2196F3),
     );
-    final headTabRaw = json['head_tab_bg'] as String?;
+    final headTabRaw = src['head_tab_bg'] as String?;
 
     return ThemeSkin(
-      id: json['id'] as String? ?? '',
-      name: json['name'] as String? ?? '',
-      en: json['en'] as String? ?? '',
-      mode: json['color_mode'] as String? ?? 'light',
-      mood: json['mood'] as String? ?? '',
-      credit: json['credit'] as String? ?? '',
+      id: src['id'] as String? ?? '',
+      name: src['name'] as String? ?? '',
+      en: src['en'] as String? ?? '',
+      mode: src['color_mode'] as String? ?? (dark == true ? 'dark' : 'light'),
+      mood: src['mood'] as String? ?? '',
+      credit: src['credit'] as String? ?? '',
       fg: fg,
       bg: parseSkinColor(
-        json['color_second_page'] as String?,
+        src['color_second_page'] as String?,
         fallback: const Color(0xFFF5F5F5),
       ),
       card: parseSkinColor(
-        json['card_color'] as String?,
+        src['card_color'] as String?,
         fallback: const Color(0xFFFFFFFF),
       ),
       sub: parseSkinColor(
-        json['sub_color'] as String?,
+        src['sub_color'] as String?,
         fallback: const Color(0x99000000),
       ),
       tail: parseSkinColor(
-        json['tail_color'] as String?,
+        src['tail_color'] as String?,
         fallback: const Color(0xFF666666),
       ),
       tailSelected: tailSelected,
       accent2: parseSkinColor(
-        json['accent2'] as String?,
+        src['accent2'] as String?,
         fallback: tailSelected,
       ),
-      deep: parseSkinColor(json['deep'] as String?, fallback: fg),
-      tailon: optColor(json['tailon'] as String?),
-      badgefg: optColor(json['badgefg'] as String?),
+      deep: parseSkinColor(src['deep'] as String?, fallback: fg),
+      tailon: optColor(src['tailon'] as String?),
+      badgefg: optColor(src['badgefg'] as String?),
       searchBg: parseSkinColor(
-        json['search_bg'] as String?,
+        src['search_bg'] as String?,
         fallback: const Color(0xFFFFFFFF),
       ),
       searchFg: parseSkinColor(
-        json['search_fg'] as String?,
+        src['search_fg'] as String?,
         fallback: const Color(0xFF333333),
       ),
       searchHole: parseSkinColor(
-        json['search_hole'] as String?,
+        src['search_hole'] as String?,
         fallback: const Color(0x73000000),
       ),
-      preview: assetPath(json['preview'] as String?, 'preview.jpg'),
-      headBg: assetPath(json['head_bg'] as String?, 'head_bg.jpg'),
+      preview: assetPath(src['preview'] as String?, 'preview.jpg'),
+      headBg: assetPath(src['head_bg'] as String?, 'head_bg.jpg'),
       headTabBg: (headTabRaw == null || headTabRaw.isEmpty)
           ? null
           : assetPath(headTabRaw, 'head_tab_bg.jpg'),
       dynHeadBg: assetPath(
-        json['dyn_head_bg'] as String?,
+        src['dyn_head_bg'] as String?,
         'dyn_head_bg.jpg',
       ),
       mineHeadBg: assetPath(
-        json['mine_head_bg'] as String?,
+        src['mine_head_bg'] as String?,
         'mine_head_bg.jpg',
       ),
-      tailBg: assetPath(json['tail_bg'] as String?, 'tail_bg.jpg'),
-      refresh: json['refresh'] is Map
-          ? Map<String, dynamic>.from(json['refresh'] as Map)
+      tailBg: assetPath(src['tail_bg'] as String?, 'tail_bg.jpg'),
+      refresh: src['refresh'] is Map
+          ? Map<String, dynamic>.from(src['refresh'] as Map)
           : null,
       iconMain: assetPath(
-        json['tail_icon_main'] as String?,
+        src['tail_icon_main'] as String?,
         'tail_icon_main.png',
       ),
       iconDynamic: assetPath(
-        json['tail_icon_dynamic'] as String?,
+        src['tail_icon_dynamic'] as String?,
         'tail_icon_dynamic.png',
       ),
       iconMyself: assetPath(
-        json['tail_icon_myself'] as String?,
+        src['tail_icon_myself'] as String?,
         'tail_icon_myself.png',
       ),
     );

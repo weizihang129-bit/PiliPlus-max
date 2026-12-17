@@ -377,7 +377,7 @@ List<SettingsModel> get styleSettings => [
     getSubtitle: () {
       final skin = ThemeSkinUtils.current;
       if (skin == null) return '当前：默认外观';
-      final extra = Pref.themeSkinDailyRotate && !skin.isDark ? ' · 每日轮换' : '';
+      final extra = Pref.themeSkinDailyRotate ? ' · 每日轮换' : '';
       return '当前：${skin.name}$extra';
     },
   ),

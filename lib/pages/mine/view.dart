@@ -218,6 +218,74 @@ class _MediaPageState extends CommonPageState<MinePage>
     const padding = EdgeInsets.all(8);
     const style = ButtonStyle(tapTargetSize: .shrinkWrap);
     final skin = ThemeSkinUtils.current;
+    final right = Row(
+      spacing: 5,
+      mainAxisSize: .min,
+      children: [
+        if (!_mainController.hasHome) ...[
+          IconButton(
+            iconSize: iconSize,
+            padding: padding,
+            style: style,
+            tooltip: '搜索',
+            onPressed: () => Get.toNamed('/search'),
+            icon: const Icon(Icons.search),
+          ),
+          msgBadge(_mainController),
+        ],
+        if (GStorage.reply != null)
+          IconButton(
+            iconSize: iconSize,
+            padding: padding,
+            style: style,
+            tooltip: '评论记录',
+            onPressed: () => Get.toNamed('/myReply'),
+            icon: const Icon(Icons.message_outlined),
+          ),
+        Obx(
+          () {
+            final anonymity = MineController.anonymity.value;
+            return IconButton(
+              iconSize: iconSize,
+              padding: padding,
+              style: style,
+              tooltip: "${anonymity ? '退出' : '进入'}无痕模式",
+              onPressed: MineController.onChangeAnonymity,
+              icon: anonymity
+                  ? const Icon(MdiIcons.incognito)
+                  : const Icon(MdiIcons.incognitoOff),
+            );
+          },
+        ),
+        IconButton(
+          iconSize: iconSize,
+          padding: padding,
+          style: style,
+          tooltip: '切换账号',
+          onPressed: () => LoginPageController.switchAccountDialog(context),
+          icon: const Icon(Icons.switch_account_outlined),
+        ),
+        Obx(
+          () => IconButton(
+            iconSize: iconSize,
+            padding: padding,
+            style: style,
+            tooltip: '切换至${controller.nextThemeType.label}主题',
+            onPressed: controller.onChangeTheme,
+            icon: controller.themeType.value.icon,
+          ),
+        ),
+        IconButton(
+          iconSize: iconSize,
+          padding: padding,
+          style: style,
+          tooltip: '设置',
+          onPressed: () => Get.toNamed('/setting', preventDuplicates: false),
+          icon: const Icon(Icons.settings_outlined),
+        ),
+        if (skin == null) const SizedBox(width: 16),
+      ],
+    );
     final bar = PlayerBar(
       left: widget.showBackBtn
           ? const Padding(
@@ -225,78 +293,65 @@ class _MediaPageState extends CommonPageState<MinePage>
               child: BackButton(),
             )
           : const SizedBox.shrink(),
-      right: Row(
-        spacing: 5,
-        mainAxisSize: .min,
-        children: [
-          if (!_mainController.hasHome) ...[
-            IconButton(
-              iconSize: iconSize,
-              padding: padding,
-              style: style,
-              tooltip: '搜索',
-              onPressed: () => Get.toNamed('/search'),
-              icon: const Icon(Icons.search),
+      // 主题装扮：工具栏压在我的页头插画上，给图标一枚胶囊底板，深浅两态都读得清
+      right: skin == null
+          ? right
+          : Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                decoration: BoxDecoration(
+                  color: skin.isDark
+                      ? Colors.black.withValues(alpha: 0.24)
+                      : Colors.white.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(
+                    color: skin.isDark
+                        ? Colors.white.withValues(alpha: 0.10)
+                        : Colors.white.withValues(alpha: 0.60),
+                    width: 1,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(
+                        alpha: skin.isDark ? 0.25 : 0.10,
+                      ),
+                      blurRadius: 10,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: right,
+              ),
             ),
-            msgBadge(_mainController),
-          ],
-          if (GStorage.reply != null)
-            IconButton(
-              iconSize: iconSize,
-              padding: padding,
-              style: style,
-              tooltip: '评论记录',
-              onPressed: () => Get.toNamed('/myReply'),
-              icon: const Icon(Icons.message_outlined),
-            ),
-          Obx(
-            () {
-              final anonymity = MineController.anonymity.value;
-              return IconButton(
-                iconSize: iconSize,
-                padding: padding,
-                style: style,
-                tooltip: "${anonymity ? '退出' : '进入'}无痕模式",
-                onPressed: MineController.onChangeAnonymity,
-                icon: anonymity
-                    ? const Icon(MdiIcons.incognito)
-                    : const Icon(MdiIcons.incognitoOff),
-              );
-            },
-          ),
-          IconButton(
-            iconSize: iconSize,
-            padding: padding,
-            style: style,
-            tooltip: '切换账号',
-            onPressed: () => LoginPageController.switchAccountDialog(context),
-            icon: const Icon(Icons.switch_account_outlined),
-          ),
-          Obx(
-            () => IconButton(
-              iconSize: iconSize,
-              padding: padding,
-              style: style,
-              tooltip: '切换至${controller.nextThemeType.label}主题',
-              onPressed: controller.onChangeTheme,
-              icon: controller.themeType.value.icon,
-            ),
-          ),
-          IconButton(
-            iconSize: iconSize,
-            padding: padding,
-            style: style,
-            tooltip: '设置',
-            onPressed: () => Get.toNamed('/setting', preventDuplicates: false),
-            icon: const Icon(Icons.settings_outlined),
-          ),
-          const SizedBox(width: 16),
-        ],
-      ),
     );
     if (skin == null) return bar;
     // 主题装扮：工具栏图标统一用皮肤前景色，压在页头插画上对比稳定
     return IconTheme.merge(data: IconThemeData(color: skin.fg), child: bar);
+  }
+
+  /// 主题装扮：我的页个人信息压在页头插画上，亮底加白辉、暗底加黑影，保证可读
+  List<Shadow>? _skinTextShadows(ThemeSkin? skin, {bool strong = false}) {
+    if (skin == null) return null;
+    if (skin.isDark) {
+      return [
+        Shadow(
+          color: Colors.black.withValues(alpha: strong ? 0.65 : 0.55),
+          offset: const Offset(0, 1),
+          blurRadius: 3,
+        ),
+      ];
+    }
+    return [
+      Shadow(
+        color: Colors.white.withValues(alpha: strong ? 0.85 : 0.75),
+        offset: const Offset(0, 1),
+      ),
+      Shadow(
+        color: Colors.white.withValues(alpha: strong ? 0.85 : 0.70),
+        blurRadius: strong ? 5 : 6,
+      ),
+    ];
   }
 
   Widget _buildUserInfo(ThemeData theme, Color secondary, ThemeSkin? skin) {
@@ -307,14 +362,18 @@ class _MediaPageState extends CommonPageState<MinePage>
     final labelStyle = theme.textTheme.labelMedium!.copyWith(
       color: theme.colorScheme.outline,
     );
+    final nameShadows = _skinTextShadows(skin);
+    final subShadows = _skinTextShadows(skin, strong: true);
     final coinLabelStyle = TextStyle(
       fontSize: theme.textTheme.labelMedium!.fontSize,
       color: theme.colorScheme.outline,
+      shadows: subShadows,
     );
     final coinValStyle = TextStyle(
       fontSize: theme.textTheme.labelMedium!.fontSize,
       fontWeight: FontWeight.bold,
       color: skin?.tailSelected ?? secondary,
+      shadows: subShadows,
     );
     return Obx(() {
       final userInfo = controller.userInfo.value;
@@ -391,6 +450,7 @@ class _MediaPageState extends CommonPageState<MinePage>
                                 color: isVip && userInfo.vipType == 2
                                     ? theme.colorScheme.vipColor
                                     : null,
+                                shadows: nameShadows,
                               ),
                               maxLines: 1,
                               overflow: .ellipsis,

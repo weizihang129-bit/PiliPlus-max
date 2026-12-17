@@ -318,8 +318,8 @@ class MyApp extends StatelessWidget {
       colorScheme: darkScheme,
       isDynamic: dynamicColor,
     );
-    // 主题装扮：命中皮肤时整套换成皮肤色板（浅色槽只取浅色皮肤，
-    // 深色槽只取深色皮肤；深浅切换仍由「外观 → 主题模式」决定）
+    // 主题装扮：命中皮肤时整套换成皮肤色板（每套皮肤同时含浅 / 深两种形态：
+    // 浅色槽取该皮肤的 light 形态，深色槽取 dark 形态；深浅切换仍由「外观 → 主题模式」决定）
     final lightSkin = ThemeSkinUtils.forBrightness(Brightness.light);
     final darkSkin = ThemeSkinUtils.forBrightness(Brightness.dark);
     return (

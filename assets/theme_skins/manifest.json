@@ -1,90 +1,90 @@
 {
-  "version": 1,
-  "updated": "2026-12-16",
+  "version": 2,
+  "updated": "2026-12-17",
   "skins": [
     {
       "id": "miku",
       "name": "初音未来",
       "en": "Hatsune Miku",
-      "mode": "light",
-      "credit": "角色主题 3.0 · 初音未来（VOCALOID）· Pixiv 高人气原画"
+      "mode": "dual",
+      "credit": "角色主题 3.0 · 初音未来（VOCALOID）· 浅色/深色双形态 · Pixiv 高人气原画"
     },
     {
       "id": "reimu",
       "name": "博丽灵梦",
       "en": "Hakurei Reimu",
-      "mode": "light",
-      "credit": "角色主题 3.0 · 博丽灵梦（东方Project）· Pixiv 高人气原画"
+      "mode": "dual",
+      "credit": "角色主题 3.0 · 博丽灵梦（东方Project）· 浅色/深色双形态 · Pixiv 高人气原画"
     },
     {
       "id": "marisa",
       "name": "雾雨魔理沙",
       "en": "Kirisame Marisa",
-      "mode": "dark",
-      "credit": "角色主题 3.0 · 雾雨魔理沙（东方Project）· Pixiv 高人气原画"
+      "mode": "dual",
+      "credit": "角色主题 3.0 · 雾雨魔理沙（东方Project）· 浅色/深色双形态 · Pixiv 高人气原画"
     },
     {
       "id": "saber",
       "name": "Saber",
       "en": "Artoria Pendragon",
-      "mode": "light",
-      "credit": "角色主题 3.0 · Saber（Fate）· Pixiv 高人气原画"
+      "mode": "dual",
+      "credit": "角色主题 3.0 · Saber（Fate）· 浅色/深色双形态 · Pixiv 高人气原画"
     },
     {
       "id": "rem",
       "name": "蕾姆",
       "en": "Rem",
-      "mode": "light",
-      "credit": "角色主题 3.0 · 蕾姆（Re:从零开始的异世界生活）· Pixiv 高人气原画"
+      "mode": "dual",
+      "credit": "角色主题 3.0 · 蕾姆（Re:从零开始的异世界生活）· 浅色/深色双形态 · Pixiv 高人气原画"
     },
     {
       "id": "sakura",
       "name": "木之本樱",
       "en": "Kinomoto Sakura",
-      "mode": "light",
-      "credit": "角色主题 3.0 · 木之本樱（魔卡少女樱）· Pixiv 高人气原画"
+      "mode": "dual",
+      "credit": "角色主题 3.0 · 木之本樱（魔卡少女樱）· 浅色/深色双形态 · Pixiv 高人气原画"
     },
     {
       "id": "yorha",
       "name": "2B",
       "en": "YoRHa No.2 Type B",
-      "mode": "dark",
-      "credit": "角色主题 3.0 · 2B（尼尔：自动人形）· Pixiv 高人气原画"
+      "mode": "dual",
+      "credit": "角色主题 3.0 · 2B（尼尔：自动人形）· 浅色/深色双形态 · Pixiv 高人气原画"
     },
     {
       "id": "erii",
       "name": "上杉绘梨衣",
       "en": "Uesugi Erii",
-      "mode": "dark",
-      "credit": "角色主题 3.0 · 上杉绘梨衣（龙族）· Pixiv 高人气原画"
+      "mode": "dual",
+      "credit": "角色主题 3.0 · 上杉绘梨衣（龙族）· 浅色/深色双形态 · Pixiv 高人气原画"
     },
     {
       "id": "kurumi",
       "name": "时崎狂三",
       "en": "Tokisaki Kurumi",
-      "mode": "dark",
-      "credit": "角色主题 3.0 · 时崎狂三（约会大作战）· Pixiv 高人气原画"
+      "mode": "dual",
+      "credit": "角色主题 3.0 · 时崎狂三（约会大作战）· 浅色/深色双形态 · Pixiv 高人气原画"
     },
     {
       "id": "violet",
       "name": "薇尔莉特",
       "en": "Violet Evergarden",
-      "mode": "light",
-      "credit": "角色主题 3.0 · 薇尔莉特（紫罗兰永恒花园）· Pixiv 高人气原画"
+      "mode": "dual",
+      "credit": "角色主题 3.0 · 薇尔莉特（紫罗兰永恒花园）· 浅色/深色双形态 · Pixiv 高人气原画"
     },
     {
       "id": "frieren",
       "name": "芙莉莲",
       "en": "Frieren",
-      "mode": "light",
-      "credit": "角色主题 3.0 · 芙莉莲（葬送的芙莉莲）· Pixiv 高人气原画"
+      "mode": "dual",
+      "credit": "角色主题 3.0 · 芙莉莲（葬送的芙莉莲）· 浅色/深色双形态 · Pixiv 高人气原画"
     },
     {
       "id": "nezuko",
       "name": "祢豆子",
       "en": "Kamado Nezuko",
-      "mode": "light",
-      "credit": "角色主题 3.0 · 祢豆子（鬼灭之刃）· Pixiv 高人气原画"
+      "mode": "dual",
+      "credit": "角色主题 3.0 · 祢豆子（鬼灭之刃）· 浅色/深色双形态 · Pixiv 高人气原画"
     }
   ]
 }

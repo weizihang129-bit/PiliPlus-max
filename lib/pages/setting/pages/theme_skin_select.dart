@@ -5,13 +5,13 @@ import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/theme_skin_utils.dart';
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 主题装扮选择页：整套皮肤（顶栏 / 搜索条 / 标签栏 / 页面底色 / 底栏 / 底栏图标）。
 ///
-/// 浅色与深色模式分别记住各自槽位的皮肤；皮肤不改动应用的深浅模式，
+/// 每套皮肤同时包含浅色与深色两种形态：选择是单值（一套皮肤两态通用），
+/// 当前处于哪种深浅模式就预览 / 套用哪种形态；皮肤不改动应用的深浅模式，
 /// 深浅切换始终由「外观 → 主题模式」决定。
 class ThemeSkinSelectPage extends StatefulWidget {
   const ThemeSkinSelectPage({super.key});
@@ -21,33 +21,15 @@ class ThemeSkinSelectPage extends StatefulWidget {
 }
 
 class _ThemeSkinSelectPageState extends State<ThemeSkinSelectPage> {
-  /// 浅色 / 深色模式各自的皮肤槽位（空串 = 默认外观）
-  late String _lightId;
-  late String _darkId;
+  /// 当前选中的皮肤 id（空串 = 默认外观）
+  late String _selectedId;
   late bool _dailyRotate;
 
   @override
   void initState() {
     super.initState();
-    _lightId = _storedLightId();
-    _darkId = _storedDarkId();
+    _selectedId = ThemeSkinUtils.selectedId ?? '';
     _dailyRotate = Pref.themeSkinDailyRotate;
-  }
-
-  static String _storedLightId() {
-    for (final id in [Pref.themeSkin, Pref.themeSkinLight]) {
-      final skin = ThemeSkinUtils.byId(id);
-      if (skin != null && !skin.isDark) return skin.id;
-    }
-    return '';
-  }
-
-  static String _storedDarkId() {
-    for (final id in [Pref.themeSkin, Pref.themeSkinDark]) {
-      final skin = ThemeSkinUtils.byId(id);
-      if (skin != null && skin.isDark) return skin.id;
-    }
-    return '';
   }
 
   void _refresh() {
@@ -56,36 +38,13 @@ class _ThemeSkinSelectPageState extends State<ThemeSkinSelectPage> {
   }
 
   Future<void> _onSelect(ThemeSkin? skin) async {
-    if (skin == null) {
-      // 默认外观：清空浅色 / 深色两个槽位
-      if (_lightId.isEmpty && _darkId.isEmpty) return;
-      setState(() {
-        _lightId = '';
-        _darkId = '';
-      });
-      await GStorage.setting.put(SettingBoxKey.themeSkin, '');
-      await GStorage.setting.put(SettingBoxKey.themeSkinLight, '');
-      await GStorage.setting.put(SettingBoxKey.themeSkinDark, '');
-      _refresh();
-      return;
-    }
-    if (skin.isDark) {
-      if (_darkId == skin.id) return;
-      setState(() => _darkId = skin.id);
-      await GStorage.setting.put(SettingBoxKey.themeSkin, skin.id);
-      await GStorage.setting.put(SettingBoxKey.themeSkinDark, skin.id);
-      if (!ThemeSkinUtils.isDarkNow) {
-        SmartDialog.showToast('已设为深色模式皮肤，切到深色模式后生效');
-      }
-    } else {
-      if (_lightId == skin.id) return;
-      setState(() => _lightId = skin.id);
-      await GStorage.setting.put(SettingBoxKey.themeSkin, skin.id);
-      await GStorage.setting.put(SettingBoxKey.themeSkinLight, skin.id);
-      if (ThemeSkinUtils.isDarkNow) {
-        SmartDialog.showToast('已设为浅色模式皮肤，切到浅色模式后生效');
-      }
-    }
+    final id = skin?.id ?? '';
+    if (_selectedId == id) return;
+    setState(() => _selectedId = id);
+    // 单值选择：清掉 2.2.1.65 的浅 / 深双槽旧值，避免旧槽位残留干扰
+    await GStorage.setting.put(SettingBoxKey.themeSkin, id);
+    await GStorage.setting.put(SettingBoxKey.themeSkinLight, '');
+    await GStorage.setting.put(SettingBoxKey.themeSkinDark, '');
     _refresh();
   }
 
@@ -101,7 +60,9 @@ class _ThemeSkinSelectPageState extends State<ThemeSkinSelectPage> {
     final colorScheme = theme.colorScheme;
     final skins = ThemeSkinUtils.skins;
     final current = ThemeSkinUtils.current;
-    final modeLabel = ThemeSkinUtils.isDarkNow ? '深色模式' : '浅色模式';
+    final isDarkNow = ThemeSkinUtils.isDarkNow;
+    final modeLabel = isDarkNow ? '深色模式' : '浅色模式';
+    final brightness = isDarkNow ? Brightness.dark : Brightness.light;
     final hintStyle = theme.textTheme.labelMedium?.copyWith(
       color: colorScheme.outline,
       height: 1.5,
@@ -118,7 +79,7 @@ class _ThemeSkinSelectPageState extends State<ThemeSkinSelectPage> {
             child: Text(
               '整套更换首页顶栏、动态/我的页头插画、搜索条、标签栏、页面底色、'
               '卡片、底栏、底栏图标与下拉刷新动画。'
-              '皮肤不改动应用的深浅模式：浅色模式只套用浅色皮肤，深色模式只套用深色皮肤，'
+              '每套皮肤都同时包含浅色与深色两种形态：浅色模式套用浅色形态，深色模式套用深色形态，'
               '深浅切换由「外观 → 主题模式」决定；切回「默认外观」即恢复原主题色设置。',
               style: hintStyle,
             ),
@@ -140,21 +101,21 @@ class _ThemeSkinSelectPageState extends State<ThemeSkinSelectPage> {
                   crossAxisCount: 2,
                   crossAxisSpacing: 10,
                   mainAxisSpacing: 10,
-                  childAspectRatio: 0.8,
+                  childAspectRatio: 0.74,
                 ),
                 itemBuilder: (context, index) {
                   if (index == 0) {
                     return _DefaultSkinCard(
-                      selected: _lightId.isEmpty && _darkId.isEmpty,
+                      selected: _selectedId.isEmpty,
                       onTap: () => _onSelect(null),
                     );
                   }
                   final skin = skins[index - 1];
+                  final variant = ThemeSkinUtils.variant(skin.id, brightness);
                   return _SkinCard(
                     skin: skin,
-                    selected: skin.isDark
-                        ? _darkId == skin.id
-                        : _lightId == skin.id,
+                    preview: variant?.preview ?? skin.preview,
+                    selected: _selectedId == skin.id,
                     onTap: () => _onSelect(skin),
                   );
                 },
@@ -165,16 +126,16 @@ class _ThemeSkinSelectPageState extends State<ThemeSkinSelectPage> {
             value: _dailyRotate,
             onChanged: _onDailyRotateChanged,
             title: const Text('每日轮换'),
-            subtitle: const Text('每天自动换一套浅色皮肤（浅色模式生效）'),
+            subtitle: const Text('每天自动换一套皮肤（浅色 / 深色模式都生效）'),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
             child: Text(
               current == null
                   ? '当前（$modeLabel）：默认外观（沿用应用主题设置）\n'
-                        '浅色与深色模式分别记住所选皮肤；皮肤不改动应用的深浅模式。'
+                        '每套皮肤都同时包含浅色与深色两种形态，跟随「外观 → 主题模式」自动套用对应形态。'
                   : '当前（$modeLabel）：${current.name} · ${current.credit}\n'
-                        '浅色与深色模式分别记住所选皮肤；皮肤不改动应用的深浅模式。'
+                        '每套皮肤都同时包含浅色与深色两种形态，跟随「外观 → 主题模式」自动套用对应形态。'
                         '素材仅做裁剪与取色适配，版权归原画师所有，仅限个人自用。',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: colorScheme.outline,
@@ -191,11 +152,13 @@ class _ThemeSkinSelectPageState extends State<ThemeSkinSelectPage> {
 class _SkinCard extends StatelessWidget {
   const _SkinCard({
     required this.skin,
+    required this.preview,
     required this.selected,
     required this.onTap,
   });
 
   final ThemeSkin skin;
+  final String preview;
   final bool selected;
   final VoidCallback onTap;
 
@@ -226,7 +189,7 @@ class _SkinCard extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   Image.asset(
-                    skin.preview,
+                    preview,
                     fit: BoxFit.cover,
                     filterQuality: FilterQuality.medium,
                     gaplessPlayback: true,
@@ -251,9 +214,9 @@ class _SkinCard extends StatelessWidget {
                         color: Colors.black.withValues(alpha: 0.42),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text(
-                        skin.isDark ? '深色' : '浅色',
-                        style: const TextStyle(
+                      child: const Text(
+                        '浅 · 深 双模式',
+                        style: TextStyle(
                           fontSize: 10,
                           height: 1.2,
                           color: Colors.white,
@@ -327,8 +290,7 @@ class _DefaultSkinCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colorScheme = Theme.of(context).colorScheme;
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
