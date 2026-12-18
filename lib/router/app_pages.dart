@@ -65,6 +65,7 @@ import 'package:PiliPlus/pages/setting/pages/play_speed_set.dart';
 import 'package:PiliPlus/pages/setting/pages/refresh_anim_set.dart';
 import 'package:PiliPlus/pages/setting/pages/reply_level_shield.dart';
 import 'package:PiliPlus/pages/setting/pages/theme_skin_select.dart';
+import 'package:PiliPlus/pages/setting/pages/zip_update_page.dart';
 import 'package:PiliPlus/pages/setting/view.dart';
 import 'package:PiliPlus/pages/settings_search/view.dart';
 import 'package:PiliPlus/pages/space_setting/view.dart';
@@ -143,6 +144,8 @@ class Routes {
       name: '/refreshAnimSet',
       page: () => const RefreshAnimSetPage(),
     ),
+    // 从压缩包更新（仅 Windows）
+    GetPage(name: '/zipUpdate', page: () => const ZipUpdatePage()),
     // 通用关键词标签页（评论/标题/分区/动态共用）
     GetPage(name: '/banWord', page: () => const BanWordPage()),
     // 收藏搜索

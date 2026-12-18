@@ -37,6 +37,7 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/theme_skin_utils.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
+import 'package:PiliPlus/utils/windows/zip_update_service.dart';
 import 'package:catcher_2/catcher_2.dart';
 import 'package:collection/collection.dart';
 import 'package:dynamic_color/dynamic_color.dart' show DynamicColorPlugin;
@@ -226,6 +227,10 @@ void main() async {
     );
   } else {
     runApp(const MyApp());
+  }
+
+  if (Platform.isWindows) {
+    _handleZipUpdateResult();
   }
 
   if (PlatformUtils.isDesktop) {
@@ -481,6 +486,78 @@ class _CustomHttpOverrides extends HttpOverrides {
 /// 启动阶段本地数据（Hive）初始化失败时的兜底提示。
 /// 最常见的原因是另一个 PiliPlus 实例仍在后台运行，独占了 hive 目录下的锁文件。
 /// 此时 Flutter 界面不一定起得来，所以直接弹 Win32 原生对话框。
+/// 从压缩包更新后的首次启动：消费更新器回执并提示用户（成功弹窗 / 失败原因）
+///
+/// 更新器在应用退出后完成备份、替换、拉起新版本，并写入 result.json；
+/// 这里读取后立即删除，避免重复提示（超过 1 小时的回执视为过期直接忽略）。
+Future<void> _handleZipUpdateResult() async {
+  ZipUpdateService.cleanupStale().ignore();
+  final result = await ZipUpdateService.consumeLastResult();
+  if (result == null) return;
+  final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  if (result.time > 0 && now - result.time > 3600) return;
+  await Future<void>.delayed(const Duration(milliseconds: 1500));
+  if (result.success) {
+    if (result.toVersion != BuildConfig.versionName) return;
+    SmartDialog.show(
+      animationType: SmartAnimationType.centerFade_otherSlide,
+      builder: (context) {
+        final colorScheme = ColorScheme.of(context);
+        return AlertDialog(
+          title: const Text('从压缩包更新成功'),
+          content: Text(
+            '已从 v${result.fromVersion ?? '旧版本'} 更新到 v${result.toVersion ?? BuildConfig.versionName}。\n配置与用户数据保持不变。',
+            style: const TextStyle(fontSize: 14, height: 1.5),
+          ),
+          actions: [
+            TextButton(
+              onPressed: SmartDialog.dismiss,
+              child: Text('好的', style: TextStyle(color: colorScheme.primary)),
+            ),
+          ],
+        );
+      },
+    );
+  } else {
+    SmartDialog.show(
+      animationType: SmartAnimationType.centerFade_otherSlide,
+      builder: (context) {
+        final colorScheme = ColorScheme.of(context);
+        final detail = result.message.trim();
+        return AlertDialog(
+          title: const Text('从压缩包更新失败'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                detail.isEmpty
+                    ? '更新未完成，已恢复旧版本。'
+                    : '$detail\n\n当前仍为 v${BuildConfig.versionName}，原程序与用户数据未受影响。',
+                style: const TextStyle(fontSize: 14, height: 1.5),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '更新日志：%TEMP%\\PiliPlusUpdater\\update.log',
+                style: TextStyle(fontSize: 11.5, color: colorScheme.outline),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: SmartDialog.dismiss,
+              child: Text(
+                '知道了',
+                style: TextStyle(color: colorScheme.primary),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 void _showStartupError(String detail) {
   try {
     const hint =

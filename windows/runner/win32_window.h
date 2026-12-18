@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 // A class abstraction for a high DPI-aware Win32 Window. Intended to be
 // inherited from by classes that wish to specialize with custom
@@ -70,6 +71,10 @@ class Win32Window {
 
   // Called when Destroy is called.
   virtual void OnDestroy();
+
+  // Called when one or more files/folders are dropped onto the window
+  // (WM_DROPFILES). |paths| are absolute UTF-16 paths in drop order.
+  virtual void OnDropFiles(const std::vector<std::wstring>& paths) {}
 
  private:
   friend class WindowClassRegistrar;

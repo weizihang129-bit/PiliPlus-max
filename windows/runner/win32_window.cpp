@@ -2,10 +2,17 @@
 
 #include <dwmapi.h>
 #include <flutter_windows.h>
+#include <shellapi.h>
 
 #include "resource.h"
 
 namespace {
+
+/// WM_COPYGLOBALDATA is sent by the shell drag-and-drop source together with
+/// WM_DROPFILES when the source process runs at a lower integrity level.
+#ifndef WM_COPYGLOBALDATA
+#define WM_COPYGLOBALDATA 0x0049
+#endif
 
 /// Window attribute that enables dark mode window decorations.
 ///
@@ -146,6 +153,15 @@ bool Win32Window::Create(const std::wstring& title,
 
   UpdateTheme(window);
 
+  // Accept files dropped onto the window (WM_DROPFILES), and allow the
+  // corresponding messages through UIPI when the drag source is lower
+  // integrity (e.g. Explorer running as standard user).
+  DragAcceptFiles(window, TRUE);
+  ChangeWindowMessageFilterEx(window, WM_DROPFILES, MSGFLT_ALLOW, nullptr);
+  ChangeWindowMessageFilterEx(window, WM_COPYGLOBALDATA, MSGFLT_ALLOW,
+                              nullptr);
+  ChangeWindowMessageFilterEx(window, WM_COPYDATA, MSGFLT_ALLOW, nullptr);
+
   return OnCreate();
 }
 
@@ -218,6 +234,26 @@ Win32Window::MessageHandler(HWND hwnd,
         SetFocus(child_content_);
       }
       return 0;
+
+    case WM_DROPFILES: {
+      HDROP drop = reinterpret_cast<HDROP>(wparam);
+      UINT count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+      std::vector<std::wstring> paths;
+      paths.reserve(count);
+      for (UINT i = 0; i < count; ++i) {
+        UINT length = DragQueryFileW(drop, i, nullptr, 0);
+        if (length == 0) {
+          continue;
+        }
+        std::wstring path(length + 1, L'\0');
+        UINT copied = DragQueryFileW(drop, i, path.data(), length + 1);
+        path.resize(copied);
+        paths.push_back(std::move(path));
+      }
+      DragFinish(drop);
+      OnDropFiles(paths);
+      return 0;
+    }
 
 //    case WM_DWMCOLORIZATIONCOLORCHANGED:
 //      UpdateTheme(hwnd);

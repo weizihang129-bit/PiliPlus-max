@@ -1,5 +1,6 @@
 import 'dart:io' show Platform, Directory;
 
+import 'package:PiliPlus/build_config.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart'
@@ -298,6 +299,14 @@ List<SettingsModel> get extraSettings => [
       }
     },
   ),
+  // Windows 专属：拖入发布 zip 完成离线更新（校验 → 解压 → 退出替换 → 重启）
+  if (Platform.isWindows)
+    NormalModel(
+      title: '从压缩包更新',
+      getSubtitle: () => '离线更新：拖入 Windows 发布 zip（当前 v${BuildConfig.versionName}）',
+      leading: const Icon(Icons.folder_zip_outlined),
+      onTap: (context, setState) => Get.toNamed('/zipUpdate'),
+    ),
 ];
 
 void _showDownPathDialog(BuildContext context, VoidCallback setState) {

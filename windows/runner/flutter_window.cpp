@@ -3,6 +3,7 @@
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "utils.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -26,6 +27,11 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
 
+  drop_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "piliplus/drop",
+          &flutter::StandardMethodCodec::GetInstance());
+
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   // flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -38,6 +44,19 @@ bool FlutterWindow::OnCreate() {
   flutter_controller_->ForceRedraw();
 
   return true;
+}
+
+void FlutterWindow::OnDropFiles(const std::vector<std::wstring>& paths) {
+  if (!drop_channel_) {
+    return;
+  }
+  flutter::EncodableList files;
+  for (const std::wstring& path : paths) {
+    files.push_back(flutter::EncodableValue(Utf8FromUtf16(path.c_str())));
+  }
+  drop_channel_->InvokeMethod(
+      "onDropFiles",
+      std::make_unique<flutter::EncodableValue>(files));
 }
 
 void FlutterWindow::OnDestroy() {
