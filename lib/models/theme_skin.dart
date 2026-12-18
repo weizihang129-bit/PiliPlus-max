@@ -75,6 +75,7 @@ class ThemeSkin {
     required this.searchFg,
     required this.searchHole,
     required this.preview,
+    this.cover,
     required this.headBg,
     this.headTabBg,
     required this.dynHeadBg,
@@ -168,6 +169,9 @@ class ThemeSkin {
         fallback: const Color(0x73000000),
       ),
       preview: assetPath(src['preview'] as String?, 'preview.jpg'),
+      cover: (src['cover'] is String && (src['cover'] as String).isNotEmpty)
+          ? assetPath(src['cover'] as String, 'cover.jpg')
+          : null,
       headBg: assetPath(src['head_bg'] as String?, 'head_bg.jpg'),
       headTabBg: (headTabRaw == null || headTabRaw.isEmpty)
           ? null
@@ -248,6 +252,11 @@ class ThemeSkin {
   final Color searchHole;
 
   final String preview;
+
+  /// 选择页卡片封面（720×781，与卡片图像区宽高比 0.922 一致）。
+  /// 旧皮肤 / 未配置时为 null，页面回退 [preview]。
+  final String? cover;
+
   final String headBg;
 
   /// 首页标签行切图（2.0 旧皮肤用；3.0 首页页头为单图 1179×396，此字段为 null）

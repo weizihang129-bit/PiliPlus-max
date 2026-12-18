@@ -15,7 +15,7 @@
 ![GitHub last commit](https://img.shields.io/github/last-commit/weizihang129-bit/PiliPlus-max)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
-**当前版本：`2.2.1.72`（versionCode 2026120772）** · 上游基线 `tag 2.2.1`
+**当前版本：`2.2.1.73`（versionCode 2026120773）** · 上游基线 `tag 2.2.1`
 
 </div>
 

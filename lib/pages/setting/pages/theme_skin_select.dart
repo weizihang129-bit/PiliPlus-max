@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/theme_skin_showcase.dart';
 import 'package:PiliPlus/models/theme_skin.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -67,6 +68,14 @@ class _ThemeSkinSelectPageState extends State<ThemeSkinSelectPage> {
       color: colorScheme.outline,
       height: 1.5,
     );
+    // 展示区显示「当前实际生效」的皮肤（含每日轮换结果），两形态预览用于双形态条。
+    final currentId = current?.id;
+    final showcaseLight = currentId == null
+        ? null
+        : ThemeSkinUtils.variant(currentId, Brightness.light);
+    final showcaseDark = currentId == null
+        ? null
+        : ThemeSkinUtils.variant(currentId, Brightness.dark);
     return SimpleScaffold(
       appBar: AppBar(title: const Text('主题装扮')),
       body: ListView(
@@ -84,6 +93,13 @@ class _ThemeSkinSelectPageState extends State<ThemeSkinSelectPage> {
               style: hintStyle,
             ),
           ),
+          if (skins.isNotEmpty)
+            ThemeSkinShowcase(
+              light: showcaseLight,
+              dark: showcaseDark,
+              isDarkNow: isDarkNow,
+              rotating: _dailyRotate && current != null,
+            ),
           if (skins.isEmpty)
             Padding(
               padding: const EdgeInsets.all(24),
@@ -114,7 +130,7 @@ class _ThemeSkinSelectPageState extends State<ThemeSkinSelectPage> {
                   final variant = ThemeSkinUtils.variant(skin.id, brightness);
                   return _SkinCard(
                     skin: skin,
-                    preview: variant?.preview ?? skin.preview,
+                    cover: variant?.cover ?? variant?.preview ?? skin.preview,
                     selected: _selectedId == skin.id,
                     onTap: () => _onSelect(skin),
                   );
@@ -152,13 +168,16 @@ class _ThemeSkinSelectPageState extends State<ThemeSkinSelectPage> {
 class _SkinCard extends StatelessWidget {
   const _SkinCard({
     required this.skin,
-    required this.preview,
+    required this.cover,
     required this.selected,
     required this.onTap,
   });
 
   final ThemeSkin skin;
-  final String preview;
+
+  /// 卡片封面：优先 `cover_light/dark.jpg`（按卡片画幅裁切的角色插画），
+  /// 旧皮肤无 cover 字段时已由调用方回退为 preview。
+  final String cover;
   final bool selected;
   final VoidCallback onTap;
 
@@ -189,7 +208,7 @@ class _SkinCard extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   Image.asset(
-                    preview,
+                    cover,
                     fit: BoxFit.cover,
                     filterQuality: FilterQuality.medium,
                     gaplessPlayback: true,

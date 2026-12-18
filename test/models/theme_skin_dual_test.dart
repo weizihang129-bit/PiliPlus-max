@@ -16,6 +16,7 @@ Map<String, dynamic> _variant(String mode) => {
   'search_fg': '#1d423d',
   'search_hole': 'rgba(20,52,48,.42)',
   'preview': 'preview_$mode.jpg',
+  'cover': 'cover_$mode.jpg',
   'head_bg': mode == 'dark' ? 'head_bg_dark.jpg' : 'head_bg.jpg',
   'dyn_head_bg': mode == 'dark' ? 'dyn_head_bg_dark.jpg' : 'dyn_head_bg.jpg',
   'mine_head_bg': mode == 'dark' ? 'mine_head_bg_dark.jpg' : 'mine_head_bg.jpg',
@@ -79,6 +80,8 @@ void main() {
 
     expect(light.preview, 'assets/theme_skins/miku/preview_light.jpg');
     expect(dark.preview, 'assets/theme_skins/miku/preview_dark.jpg');
+    expect(light.cover, 'assets/theme_skins/miku/cover_light.jpg');
+    expect(dark.cover, 'assets/theme_skins/miku/cover_dark.jpg');
     expect(light.headBg, 'assets/theme_skins/miku/head_bg.jpg');
     expect(dark.headBg, 'assets/theme_skins/miku/head_bg_dark.jpg');
     expect(light.mineHeadBg, 'assets/theme_skins/miku/mine_head_bg.jpg');
@@ -92,6 +95,7 @@ void main() {
   });
 
   test('legacy flat skin.json still parses without variant blocks', () {
+    // 旧单形态皮肤没有 cover 字段：应回退为 null，由页面回退 preview。
     final flat = <String, dynamic>{
       ..._variant('dark'),
       'id': 'legacy',
@@ -102,7 +106,7 @@ void main() {
       'tail_icon_main': 'tail_icon_main.png',
       'tail_icon_dynamic': 'tail_icon_dynamic.png',
       'tail_icon_myself': 'tail_icon_myself.png',
-    };
+    }..remove('cover');
     expect(ThemeSkin.isDualJson(flat), isFalse);
     final skin = ThemeSkin.fromJson(
       flat,
@@ -112,6 +116,7 @@ void main() {
     expect(skin.isDark, isTrue);
     expect(skin.bg, const Color(0xFF0D1B1D));
     expect(skin.preview, 'assets/theme_skins/legacy/preview_dark.jpg');
+    expect(skin.cover, isNull);
     expect(skin.cardColor, isNot(const Color(0xFFFFFFFF)));
   });
 
