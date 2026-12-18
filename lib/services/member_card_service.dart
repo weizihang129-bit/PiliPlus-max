@@ -5,6 +5,7 @@ import 'package:PiliPlus/http/member.dart';
 import 'package:PiliPlus/models/common/member/contribute_type.dart';
 import 'package:PiliPlus/models_new/member_card_info/card.dart';
 import 'package:PiliPlus/models_new/member_card_info/data.dart';
+import 'package:PiliPlus/models_new/space/space/card.dart';
 import 'package:PiliPlus/utils/parse_int.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:hive_ce/hive.dart';
@@ -17,6 +18,7 @@ import 'package:hive_ce/hive.dart';
 /// 1. 按 mid 缓存最近一次数据（`GStorage.localCache`），进页先显示缓存；
 /// 2. 名片失败自动重试一次；
 /// 3. 仍失败则降级：`x/relation/stat` 取粉丝数、空间投稿取视频数；
+///    名片与缓存都缺认证/大会员字段时，再用空间页同源 `x/v2/space` 补徽标元数据；
 /// 4. 同一 mid 并发请求合并。
 abstract final class MemberCardService {
   static const String _cachePrefix = 'upCard:';
@@ -24,6 +26,7 @@ abstract final class MemberCardService {
   static const int _cacheMaxEntries = 200;
   static const int _cacheTrimTo = 150;
   static const Duration _retryDelay = Duration(milliseconds: 600);
+  static const Duration _badgeFallbackTimeout = Duration(seconds: 4);
 
   static final Map<int, Future<MemberCardInfoData?>> _inflight = {};
 
@@ -88,6 +91,37 @@ abstract final class MemberCardService {
     };
   }
 
+  /// 把空间页名片转成视频详情页名片模型（仅取头像与徽标所需字段）。
+  static Card cardFromSpace(SpaceCard spaceCard, int mid) => Card(
+    mid: spaceCard.mid ?? '$mid',
+    name: spaceCard.name,
+    face: spaceCard.face,
+    official: spaceCard.officialVerify,
+    vip: spaceCard.vip,
+  );
+
+  /// 合并主名片、缓存名片与空间页兜底名片，优先保留已有的认证/大会员字段。
+  static Card mergeCard({
+    required int mid,
+    String? name,
+    String? face,
+    Card? primary,
+    Card? cached,
+    Card? fallback,
+  }) {
+    final base = primary ?? cached ?? fallback;
+    return Card(
+      mid: base?.mid ?? fallback?.mid ?? '$mid',
+      name: base?.name ?? name ?? fallback?.name ?? cached?.name,
+      face: base?.face ?? face ?? fallback?.face ?? cached?.face,
+      official: primary?.official ?? fallback?.official ?? cached?.official,
+      vip: primary?.vip ?? fallback?.vip ?? cached?.vip,
+    );
+  }
+
+  static bool _hasBadgeMeta(Card? card) =>
+      card != null && (card.official != null || card.vip != null);
+
   /// 拉取名片；失败后走降级。返回 null 表示连兜底也没拿到任何信息。
   static Future<MemberCardInfoData?> fetch(
     int mid, {
@@ -131,27 +165,42 @@ abstract final class MemberCardService {
       return card;
     }
 
-    // 兜底：粉丝数走 relation/stat；视频数走空间投稿（web → app）
-    final results = await Future.wait<int?>([
-      _fetchFollower(mid),
-      _fetchArchiveCount(mid),
-    ]);
-    final follower = results[0];
-    final archiveCount = results[1];
     final cached = readCache(mid);
-    if (follower == null && archiveCount == null && card == null) {
+    final primaryCard = card?.card;
+    final cachedCard = cached?.card;
+    final needBadgeFallback =
+        !_hasBadgeMeta(primaryCard) && !_hasBadgeMeta(cachedCard);
+
+    // 兜底：粉丝数走 relation/stat；视频数走空间投稿（web → app）；
+    // 名片与缓存都缺认证/大会员时，再取空间页同源名片补徽标字段。
+    final followerFuture = _fetchFollower(mid);
+    final archiveFuture = _fetchArchiveCount(mid);
+    final badgeFuture = needBadgeFallback
+        ? _fetchSpaceCard(mid)
+        : Future<Card?>.value(null);
+    final follower = await followerFuture;
+    final archiveCount = await archiveFuture;
+    final fallbackCard = await badgeFuture;
+    if (follower == null &&
+        archiveCount == null &&
+        card == null &&
+        fallbackCard == null) {
       return cached;
     }
 
     final merged = MemberCardInfoData(
-      card:
-          card?.card ??
-          cached?.card ??
-          Card(mid: '$mid', name: name, face: face),
+      card: mergeCard(
+        mid: mid,
+        name: name,
+        face: face,
+        primary: primaryCard,
+        cached: cachedCard,
+        fallback: fallbackCard,
+      ),
       follower: follower ?? card?.follower ?? cached?.follower,
       archiveCount: archiveCount ?? card?.archiveCount ?? cached?.archiveCount,
     );
-    if (follower != null || archiveCount != null) {
+    if (follower != null || archiveCount != null || fallbackCard != null) {
       writeCache(mid, merged);
     }
     return merged;
@@ -194,6 +243,22 @@ abstract final class MemberCardService {
       );
       if (res case Success(:final response)) {
         return response.count;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  static Future<Card?> _fetchSpaceCard(int mid) async {
+    try {
+      final res = await MemberHttp.space(
+        mid: mid,
+        silent: true,
+      ).timeout(_badgeFallbackTimeout);
+      if (res case Success(:final response)) {
+        final spaceCard = response.card;
+        if (spaceCard != null) {
+          return cardFromSpace(spaceCard, mid);
+        }
       }
     } catch (_) {}
     return null;

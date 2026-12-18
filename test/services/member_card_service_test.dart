@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:PiliPlus/models/model_avatar.dart';
 import 'package:PiliPlus/models_new/member_card_info/card.dart';
 import 'package:PiliPlus/models_new/member_card_info/data.dart';
+import 'package:PiliPlus/models_new/space/space/card.dart';
 import 'package:PiliPlus/services/member_card_service.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -58,6 +59,52 @@ void main() {
     expect(cached.card?.vip?.type, 2);
     expect(cached.card?.vip?.status, 1);
     expect(cached.card?.vip?.label?.text, '年度大会员');
+  });
+
+  test('合并名片时保留已缓存的认证与大会员字段', () {
+    final merged = MemberCardService.mergeCard(
+      mid: 99157282,
+      name: '盗月社食遇记',
+      face: 'https://i0.hdslb.com/bfs/face/test.jpg',
+      primary: Card(mid: '99157282', name: '盗月社食遇记'),
+      cached: Card(
+        mid: '99157282',
+        name: '盗月社食遇记',
+        official: BaseOfficialVerify.fromJson({
+          'type': 0,
+          'desc': 'bilibili 知名UP主',
+        }),
+        vip: Vip.fromJson({'type': 2, 'status': 1}),
+      ),
+    );
+    expect(merged.name, '盗月社食遇记');
+    expect(merged.official?.type, 0);
+    expect(merged.vip?.status, 1);
+  });
+
+  test('空间页名片可补齐认证/大会员字段并写入缓存', () {
+    final spaceCard = SpaceCard.fromJson(<String, dynamic>{
+      'mid': '99157282',
+      'name': '盗月社食遇记',
+      'face': 'https://i0.hdslb.com/bfs/face/test.jpg',
+      'official_verify': <String, dynamic>{
+        'type': 0,
+        'desc': 'bilibili 知名UP主',
+      },
+      'vip': <String, dynamic>{'type': 2, 'status': 1},
+    });
+    final card = MemberCardService.cardFromSpace(spaceCard, 99157282);
+    expect(card.name, '盗月社食遇记');
+    expect(card.official?.type, 0);
+    expect(card.vip?.status, 1);
+
+    MemberCardService.writeCache(
+      99157282,
+      MemberCardInfoData(follower: 123, archiveCount: 45, card: card),
+    );
+    final cached = MemberCardService.readCache(99157282);
+    expect(cached?.card?.official?.type, 0);
+    expect(cached?.card?.vip?.status, 1);
   });
 
   test('兜底只拿到部分数据时也能缓存并读回', () {

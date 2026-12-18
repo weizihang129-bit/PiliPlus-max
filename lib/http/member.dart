@@ -263,6 +263,7 @@ abstract final class MemberHttp {
   static Future<LoadingState<SpaceData>> space({
     int? mid,
     dynamic fromViewAid,
+    bool silent = false,
   }) async {
     final params = {
       'build': 8430300,
@@ -284,6 +285,7 @@ abstract final class MemberHttp {
           'bili-http-engine': 'cronet',
           'user-agent': Constants.userAgentApp,
         },
+        extra: silent ? const {RequestOptionKey.silent: true} : null,
       ),
     );
     if (res.data['code'] == 0) {
