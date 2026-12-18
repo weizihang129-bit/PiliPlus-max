@@ -7,7 +7,9 @@ import 'package:material_ui/material_ui.dart';
 
 /// 主题装扮的底部导航栏：插画底栏 + 取自插画的圆形图标。
 ///
-/// 底栏图标区高 84dp，另加系统底部安全区；选中项带主题高亮色微光。
+/// 底栏总高 84dp（按钮区）+ 系统底部安全区；底栏插画（1242×329，含 84dp 按钮区 +
+/// 底部安全区）整高铺满、不留渐变留白，图标与文字仍排在顶部 84dp 按钮区内。
+/// 选中项带主题高亮色微光。
 class ThemeSkinBottomBar extends StatelessWidget {
   const ThemeSkinBottomBar({
     super.key,
@@ -26,13 +28,15 @@ class ThemeSkinBottomBar extends StatelessWidget {
     return Container(
       height: barHeight + bottomInset,
       color: skin.bg,
-      padding: EdgeInsets.only(bottom: bottomInset),
       child: Stack(
         fit: StackFit.expand,
         children: [
+          // 底栏插画满铺：cover + topCenter —— 有安全区时近乎 1:1 整高显示，
+          // 无安全区时按宽缩放裁掉底部，安全区更大时按高居中裁切左右，均无留白
           Image.asset(
             skin.tailBg,
-            fit: BoxFit.fill,
+            fit: BoxFit.cover,
+            alignment: Alignment.topCenter,
             filterQuality: FilterQuality.medium,
             gaplessPlayback: true,
             errorBuilder: (_, _, _) => const SizedBox.shrink(),
@@ -60,18 +64,22 @@ class ThemeSkinBottomBar extends StatelessWidget {
               ),
             ),
           ),
-          Obx(() {
-            final selectedIndex = controller.selectedIndex.value;
-            final bars = controller.navigationBars;
-            return Row(
-              children: [
-                for (var i = 0; i < bars.length; i++)
-                  Expanded(
-                    child: _buildItem(bars[i], i == selectedIndex, i),
-                  ),
-              ],
-            );
-          }),
+          // 按钮区限定在顶部 84dp：底部以安全区高度垫起，避免压到底部安全区
+          Padding(
+            padding: EdgeInsets.only(bottom: bottomInset),
+            child: Obx(() {
+              final selectedIndex = controller.selectedIndex.value;
+              final bars = controller.navigationBars;
+              return Row(
+                children: [
+                  for (var i = 0; i < bars.length; i++)
+                    Expanded(
+                      child: _buildItem(bars[i], i == selectedIndex, i),
+                    ),
+                ],
+              );
+            }),
+          ),
         ],
       ),
     );

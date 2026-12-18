@@ -15,7 +15,7 @@
 ![GitHub last commit](https://img.shields.io/github/last-commit/weizihang129-bit/PiliPlus-max)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
-**Current version: `2.2.1.67` (versionCode 2026120767)** · upstream baseline `tag 2.2.1`
+**Current version: `2.2.1.68` (versionCode 2026120768)** · upstream baseline `tag 2.2.1`
 
 </div>
 
@@ -110,6 +110,7 @@ Five areas: blocking and filtering, dynamics notifications, ranking feeds, AI su
 - [x] Artwork comes from high-rated Pixiv daily-ranking illustrations (2026-12-10 ~ 12-15), only cropped / scaled / colour-tinted / colour-sampled without altering the original works; each skin lists its illust_id, ranking date and position; copyright belongs to the original artists and is for personal use only
 - [x] **Video covers are untouched**: skins only change the UI shell (card radius/colour/outline/shadow, never the cover image) — video cards always show each video's own cover; artwork on cards in the preview mock-ups is placeholder only
 - [x] Light / dark dual forms: every skin carries its own light and dark palette, header artwork and bottom bar (plain light form + `_dark` form); the same skin uses its light form in light mode and its dark form in dark mode. "Appearance → Theme mode" (light / dark / follow system) can be switched at any time; with "follow system" the skin follows the system brightness between its two forms
+- [x] Original artwork in the current format & full-bleed bottom bar (2.2.1.68): for Marisa, Erii and Kurumi (skins that originally shipped only dark artwork), the light form now uses the skin's original artwork directly (no recolouring), converted to the 2.2.1.68 format (slot crop + light gradient scrim); for 2B the Home header uses the original artwork while Dynamics / Mine / bottom bar keep the light-artwork versions; all 12 skins × light / dark bottom-bar artwork is a 1242×329 full-bleed strip (top edge fades only, bottom edge reaches the screen bottom), so no gradient gap or blank strip appears below the three nav buttons
 - [x] Daily rotation: rotates through the skins once a day (both light and dark forms of all 12 skins work)
 - [x] Polish: readability safety zones in the top corners behind the status bar, seamless fades into the page background at the header/tab-bar and bottom-bar edges, accent ring inside bottom-bar icons, light grain to avoid banding; graceful fallback when an asset is missing
 - [x] Page-header / bottom-bar artwork is shown on phones in portrait (bottom navigation); on wide Windows desktop layouts with the side rail only the colour palette is applied
