@@ -15,7 +15,7 @@
 ![GitHub last commit](https://img.shields.io/github/last-commit/weizihang129-bit/PiliPlus-max)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
-**Current version: `2.2.1.74` (versionCode 2026120774)** · upstream baseline `tag 2.2.1`
+**Current version: `2.2.1.75` (versionCode 2026120775)** · upstream baseline `tag 2.2.1`
 
 </div>
 
@@ -91,6 +91,10 @@ Five areas: blocking and filtering, dynamics notifications, ranking feeds, AI su
 - [x] Settings → Extra settings → "Pull-to-refresh animation" picks one with an instant preview; the indicator settles over 420 ms when refresh completes
 - [x] The glow is blurred in `glowColor` underneath a sharp body; bright neon styles get a 49 dp dark glass disc so they stay readable on light pages and covers
 - [x] The settings preview is enlarged to 176 dp, follows the current theme, and replays when the style changes
+
+### Windows desktop split layout
+
+- [x] The video detail page on Windows always uses the upstream desktop split layout: player plus intro, follow and action bar on the left (with the hand-drawn double-coin icon), and Related / Comments / AI summary / Playlist on the right; tapping any video card opens it inside the window instead of the old portrait layout that let the video fill the whole window
 
 ### Mini window (native)
 

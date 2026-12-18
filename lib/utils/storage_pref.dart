@@ -674,6 +674,11 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.optTabletNav, defaultValue: true);
 
   static bool get horizontalScreen {
+    // Windows 桌面端固定使用横屏/桌面分栏布局：左侧视频播放器 + 视频简介，
+    // 右侧栏为「相关视频 / 评论 / AI总结 / 播放列表」。不读取历史存储值，
+    // 避免旧版本在窄窗口下写入的 false 让桌面端退回竖屏布局（视频占满整窗，
+    // 看起来像进入全屏）。
+    if (Platform.isWindows) return true;
     bool? horizontalScreen = _setting.get(SettingBoxKey.horizontalScreen);
     if (horizontalScreen == null) {
       final isTablet = DeviceUtils.isTablet;

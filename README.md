@@ -15,7 +15,7 @@
 ![GitHub last commit](https://img.shields.io/github/last-commit/weizihang129-bit/PiliPlus-max)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
-**当前版本：`2.2.1.74`（versionCode 2026120774）** · 上游基线 `tag 2.2.1`
+**当前版本：`2.2.1.75`（versionCode 2026120775）** · 上游基线 `tag 2.2.1`
 
 </div>
 
@@ -91,6 +91,10 @@
 - [x] 设置 → 额外设置 → 「下拉刷新动画」单选切换，选中即预览；刷新完成 420ms 平稳收尾
 - [x] 光晕先以 `glowColor` 模糊铺底再画锐利本体；亮色霓虹在浅色页面与封面上加 49dp 深色玻璃圆托，看得清
 - [x] 设置页预览放大到 176dp 并跟随当前主题，切换款式即重播动画
+
+### Windows 桌面分栏
+
+- [x] Windows 视频详情页固定使用上游桌面分栏布局：左侧播放器 + 简介/关注与操作栏（投币为自绘双币图标），右侧「相关视频 / 评论 / AI总结 / 播放列表」；点击任意视频卡片直接在窗口内进入，不再因旧的竖屏布局让视频占满整窗
 
 ### 小窗播放（原生实现）
 
