@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "tray_icon.h"
 #include "win32_window.h"
 
 // A window that does nothing but host a Flutter view.
@@ -28,6 +29,11 @@ class FlutterWindow : public Win32Window {
   void OnDropFiles(const std::vector<std::wstring>& paths) override;
 
  private:
+  void HandleTrayMethodCall(
+      const flutter::MethodCall<flutter::EncodableValue>& call,
+      std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
+  void OnTrayEvent(const char* event);
+
   // The project to run.
   flutter::DartProject project_;
 
@@ -38,6 +44,13 @@ class FlutterWindow : public Win32Window {
   // method 'onDropFiles' with List<String> argument.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       drop_channel_;
+
+  // Native system tray icon (MethodChannel('piliplus/tray')). Replaces
+  // tray_manager on Windows because cnativeapi's GDI+ GetHICON adds dark
+  // fringes to the icon's anti-aliased corners.
+  std::unique_ptr<WindowsTrayIcon> tray_icon_;
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      tray_channel_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

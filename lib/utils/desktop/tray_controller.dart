@@ -1,9 +1,11 @@
+import 'dart:async' show unawaited;
 import 'dart:io' show Platform;
 
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/utils/desktop/window_controller.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:flutter/services.dart';
 import 'package:tray_manager/tray_manager.dart' as tray_manager show Image;
 import 'package:tray_manager/tray_manager.dart';
 
@@ -11,6 +13,11 @@ class TrayController {
   TrayController._();
   static TrayController get instance => _instance;
   static final TrayController _instance = TrayController._();
+
+  /// Windows 托盘由 runner 原生实现（LoadImage 取 exe 内嵌的 IDI_APP_ICON），
+  /// 避开 tray_manager/cnativeapi 经 GDI+ GetHICON 造成的圆角暗边。
+  static const _windowsChannel = MethodChannel('piliplus/tray');
+  bool _windowsTrayActive = false;
 
   TrayIcon? _trayIcon;
   tray_manager.Image? _icon;
@@ -22,6 +29,11 @@ class TrayController {
 
   void init() {
     if (!showTrayIcon) return;
+
+    if (Platform.isWindows) {
+      _initWindowsTray();
+      return;
+    }
 
     assert(_trayIcon == null);
 
@@ -58,6 +70,34 @@ class TrayController {
     }
   }
 
+  Future<void> _initWindowsTray() async {
+    if (_windowsTrayActive) return;
+    _windowsTrayActive = true;
+    _windowsChannel.setMethodCallHandler(_onWindowsTrayCall);
+    try {
+      await _windowsChannel.invokeMethod('show', {
+        'tooltip': Constants.appName,
+        'showLabel': '显示窗口',
+        'exitLabel': '退出 ${Constants.appName}',
+      });
+    } on MissingPluginException {
+      // 无原生实现（如单元测试）时静默跳过。
+      _windowsTrayActive = false;
+      _windowsChannel.setMethodCallHandler(null);
+    }
+  }
+
+  Future<void> _onWindowsTrayCall(MethodCall call) async {
+    switch (call.method) {
+      case 'click':
+        WindowController.instance.toggleVisibility();
+      case 'show':
+        WindowController.instance.show();
+      case 'exit':
+        unawaited(WindowController.instance.onClose());
+    }
+  }
+
   void _addTrayMenuItem(Menu menu, String label, void Function() onTap) {
     final item = MenuItem.createWithLabelAndType(label, .normal);
     if (item == null) return;
@@ -81,6 +121,16 @@ class TrayController {
   }
 
   void dispose() {
+    if (Platform.isWindows) {
+      if (!_windowsTrayActive) return;
+      _windowsTrayActive = false;
+      _windowsChannel.setMethodCallHandler(null);
+      unawaited(
+        _windowsChannel.invokeMethod<void>('destroy').catchError((_) {}),
+      );
+      return;
+    }
+
     if (!showTrayIcon) return;
 
     for (final (item, id) in _trayMenuItems) {
