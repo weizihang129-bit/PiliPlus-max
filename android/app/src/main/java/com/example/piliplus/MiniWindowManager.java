@@ -81,6 +81,8 @@ public final class MiniWindowManager implements Player.Listener {
     private ProgressBar loading;
     private ExoPlayer player;
     private boolean showing;
+    /** 每次 show/hide 递增，用于作废上一次 show 遗留的后台探测回调 */
+    private int generation = 0;
 
     private String bvid;
     private long cid;
@@ -123,6 +125,8 @@ public final class MiniWindowManager implements Player.Listener {
         if (showing) {
             hide();
         }
+        final int gen = ++generation;
+        resolvedAudio = null;
         appCtx = ctx.getApplicationContext();
         bvid = sBvid;
         cid = sCid;
@@ -221,13 +225,18 @@ public final class MiniWindowManager implements Player.Listener {
         new Thread(() -> {
             String v = pickPlayable(vList, "video");
             String a = aList.isEmpty() ? null : pickPlayable(aList, "audio");
-            main.post(() -> startPlay(v, a));
+            main.post(() -> {
+                if (!showing || generation != gen || root == null) {
+                    return;
+                }
+                startPlay(v, a);
+            });
         }, "mini-window-probe").start();
     }
 
     /** 主线程：用探测出来的地址起播放器 */
     private void startPlay(String videoUrl, String audioUrl) {
-        if (root == null || videoUrl == null) {
+        if (!showing || root == null || videoUrl == null) {
             if (loading != null) {
                 loading.setVisibility(View.GONE);
             }
@@ -237,6 +246,10 @@ public final class MiniWindowManager implements Player.Listener {
             resolvedAudio = audioUrl;
         }
         if (player != null) {
+            try {
+                player.removeListener(this);
+            } catch (Exception ignored) {
+            }
             try {
                 player.release();
             } catch (Exception ignored) {
@@ -457,12 +470,17 @@ public final class MiniWindowManager implements Player.Listener {
     }
 
     public void hide() {
+        generation++;
         if (!showing && root == null && player == null) {
             return;
         }
         showing = false;
         savePosition();
         if (player != null) {
+            try {
+                player.removeListener(this);
+            } catch (Exception ignored) {
+            }
             try {
                 player.release();
             } catch (Exception ignored) {
@@ -552,6 +570,9 @@ public final class MiniWindowManager implements Player.Listener {
 
     @Override
     public void onPlayerError(PlaybackException error) {
+        if (!showing || root == null) {
+            return;
+        }
         Log.e(TAG, "播放失败 code=" + error.errorCode + " 候选=" + candIdx + "/"
                 + videoCands.size(), error);
         if (loading != null) {

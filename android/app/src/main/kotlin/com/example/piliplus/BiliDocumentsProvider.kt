@@ -101,8 +101,12 @@ class BiliDocumentsProvider : DocumentsProvider() {
                 cursor.appendFileInfo(parentDocumentId.appendChild(LABEL_EX_DATA_DIR), exDataDir)
             if (obbDir.let { it != null && it.isDirectory })
                 cursor.appendFileInfo(parentDocumentId.appendChild(LABEL_OBB_DIR), obbDir)
-        } else file.listFiles()?.forEach {
-            cursor.appendFileInfo(parentDocumentId.appendChild(it.name), it)
+        } else if (file.isDirectory) {
+            file.listFiles()?.forEach {
+                if (isInAllowedRoots(it)) {
+                    cursor.appendFileInfo(parentDocumentId.appendChild(it.name), it)
+                }
+            }
         }
         return cursor
     }
@@ -118,7 +122,18 @@ class BiliDocumentsProvider : DocumentsProvider() {
     }
 
     override fun isChildDocument(parentDocumentId: String, documentId: String): Boolean {
-        return documentId.startsWith(parentDocumentId)
+        return try {
+            if (parentDocumentId == packageName) {
+                return documentId != packageName && retrieveFile(documentId, false) != null
+            }
+            val parentFile = retrieveFile(parentDocumentId, false) ?: return false
+            val childFile = retrieveFile(documentId, false) ?: return false
+            val parentPath = parentFile.canonicalFile.path
+            val childPath = childFile.canonicalFile.path
+            childPath != parentPath && childPath.startsWith(parentPath + File.separator)
+        } catch (_: Exception) {
+            false
+        }
     }
 
     override fun createDocument(
@@ -126,17 +141,32 @@ class BiliDocumentsProvider : DocumentsProvider() {
         mimeType: String,
         displayName: String
     ): String {
+        if (!isValidDisplayName(displayName)) {
+            throw FileNotFoundException("Invalid display name: $displayName")
+        }
         val dir = retrieveFile(parentDocumentId, true)
-        if (dir != null) {
-            var file = File(dir, displayName)
+        if (dir != null && dir.isDirectory) {
+            val isDir = DocumentsContract.Document.MIME_TYPE_DIR == mimeType
+            var name = displayName
+            var file = File(dir, name)
+            if (!isWithin(dir, file)) {
+                throw FileNotFoundException("Invalid target path")
+            }
             var i = 2
-            while (file.exists())
-                file = File(dir, "$displayName (${i++})")
+            while (file.exists()) {
+                name = "$displayName (${i++})"
+                if (!isValidDisplayName(name)) {
+                    throw FileNotFoundException("Failed to create document in $parentDocumentId")
+                }
+                file = File(dir, name)
+                if (!isWithin(dir, file)) {
+                    throw FileNotFoundException("Invalid target path")
+                }
+            }
             try {
-                if ((if (DocumentsContract.Document.MIME_TYPE_DIR == mimeType)
-                        file.mkdirs()
-                    else file.createNewFile())
-                ) return parentDocumentId.appendChild(file.name)
+                if ((if (isDir) file.mkdirs() else file.createNewFile())) {
+                    return parentDocumentId.appendChild(file.name)
+                }
             } catch (_: Exception) {
             }
         }
@@ -148,9 +178,10 @@ class BiliDocumentsProvider : DocumentsProvider() {
     }
 
     override fun deleteDocument(documentId: String) {
-        if (retrieveFile(documentId, true)
-                ?.deleteRecursively() != true
-        ) throw FileNotFoundException("Failed to delete document $documentId")
+        val file = retrieveFile(documentId, true)
+        if (file == null || isRootDir(file) || !deleteRecursivelyNoFollow(file)) {
+            throw FileNotFoundException("Failed to delete document $documentId")
+        }
     }
 
     override fun moveDocument(
@@ -160,19 +191,35 @@ class BiliDocumentsProvider : DocumentsProvider() {
     ): String {
         val sourceFile = retrieveFile(sourceDocumentId, true)
         val targetDir = retrieveFile(targetParentDocumentId, true)
-        if (sourceFile != null && targetDir != null) {
+        if (sourceFile != null && targetDir != null &&
+            targetDir.isDirectory && !isRootDir(sourceFile)
+        ) {
             val targetFile = File(targetDir, sourceFile.name)
-            if (!targetFile.exists() && sourceFile.renameTo(targetFile))
+            if (isWithin(targetDir, targetFile) &&
+                !targetFile.exists() && sourceFile.renameTo(targetFile)
+            ) {
                 return targetParentDocumentId.appendChild(targetFile.name)
+            }
         }
         throw FileNotFoundException("Failed move document $sourceDocumentId to $targetParentDocumentId")
     }
 
     override fun renameDocument(documentId: String, displayName: String): String {
+        if (!isValidDisplayName(displayName)) {
+            throw FileNotFoundException("Invalid display name: $displayName")
+        }
         val file = retrieveFile(documentId, true)
-        if (file == null || file.parentFile.let {
-                it == null || !file.renameTo(File(it, displayName))
-            }) throw FileNotFoundException("Failed to rename document $documentId with name $displayName")
+        if (file == null || isRootDir(file)) {
+            throw FileNotFoundException("Failed to rename document $documentId with name $displayName")
+        }
+        val parent = file.parentFile
+        if (parent == null) {
+            throw FileNotFoundException("Failed to rename document $documentId with name $displayName")
+        }
+        val target = File(parent, displayName)
+        if (!isWithin(parent, target) || target.exists() || !file.renameTo(target)) {
+            throw FileNotFoundException("Failed to rename document $documentId with name $displayName")
+        }
         return documentId.substringBeforeLast('/').appendChild(displayName)
     }
 
@@ -195,6 +242,12 @@ class BiliDocumentsProvider : DocumentsProvider() {
             "mt:setPermissions" -> try {
                 val file = retrieveFile(documentId, true)
                     ?: return Bundle().apply { putBoolean("result", false) }
+                if (isRootDir(file)) {
+                    return Bundle().apply {
+                        putBoolean("result", false)
+                        putString("message", "permission denied for root directory")
+                    }
+                }
                 Os.chmod(file.path, extras.getInt("permissions"))
                 return Bundle().apply { putBoolean("result", true) }
             } catch (e: Exception) {
@@ -207,7 +260,41 @@ class BiliDocumentsProvider : DocumentsProvider() {
             "mt:createSymlink" -> try {
                 val file = retrieveFile(documentId, false)
                     ?: return Bundle().apply { putBoolean("result", false) }
-                Os.symlink(extras.getString("path"), file.path)
+                if (isRootDir(file)) {
+                    return Bundle().apply {
+                        putBoolean("result", false)
+                        putString("message", "permission denied for root directory")
+                    }
+                }
+                val rawTarget = extras.getString("path")
+                if (rawTarget.isNullOrEmpty() || rawTarget.contains('\u0000')) {
+                    return Bundle().apply {
+                        putBoolean("result", false)
+                        putString("message", "invalid symlink target")
+                    }
+                }
+                val targetFile = File(rawTarget)
+                if (!targetFile.isAbsolute) {
+                    return Bundle().apply {
+                        putBoolean("result", false)
+                        putString("message", "symlink target must be absolute")
+                    }
+                }
+                val targetCanonical = targetFile.canonicalFile
+                if (!allRoots().any { isWithin(it, targetCanonical) } || isRootDir(targetCanonical)) {
+                    return Bundle().apply {
+                        putBoolean("result", false)
+                        putString("message", "symlink target outside allowed roots")
+                    }
+                }
+                val parent = file.parentFile
+                if (parent == null || !parent.exists() || !isWithin(parent, file) || file.exists()) {
+                    return Bundle().apply {
+                        putBoolean("result", false)
+                        putString("message", "symlink path unavailable")
+                    }
+                }
+                Os.symlink(targetCanonical.path, file.path)
                 return Bundle().apply { putBoolean("result", true) }
             } catch (e: Exception) {
                 return Bundle().apply {
@@ -236,21 +323,82 @@ class BiliDocumentsProvider : DocumentsProvider() {
         }
     }
 
+    private fun allRoots(): List<File> = listOfNotNull(dataDir, deDataDir, exDataDir, obbDir)
+
+    private fun isWithin(root: File, target: File): Boolean {
+        return try {
+            val rootPath = root.canonicalFile.path.trimEnd(File.separatorChar)
+            val targetPath = target.canonicalFile.path
+            targetPath == rootPath || targetPath.startsWith(rootPath + File.separator)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun isInAllowedRoots(file: File): Boolean = allRoots().any { isWithin(it, file) }
+
+    private fun isRootDir(file: File): Boolean {
+        return try {
+            val path = file.canonicalFile.path
+            allRoots().any { it.canonicalFile.path == path }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun isValidDisplayName(name: String): Boolean {
+        if (name.isEmpty() || name == "." || name == "..") return false
+        if (name.length > 255) return false
+        if (name.contains('/') || name.contains('\\') || name.contains('\u0000')) return false
+        return true
+    }
+
+    /** 递归删除但不跟随符号链接，避免目录内的链接把删除操作带到根目录之外 */
+    private fun deleteRecursivelyNoFollow(file: File): Boolean {
+        val stat = try {
+            Os.lstat(file.path)
+        } catch (_: Exception) {
+            return !file.exists()
+        }
+        if (OsConstants.S_ISLNK(stat.st_mode) || !file.isDirectory) {
+            return file.delete()
+        }
+        var ok = true
+        file.listFiles()?.forEach { child ->
+            if (!deleteRecursivelyNoFollow(child)) ok = false
+        }
+        if (!file.delete()) ok = false
+        return ok
+    }
+
     private fun retrieveFile(documentId: String, check: Boolean = true): File? {
-        val path = documentId.substring(packageName.length)
-            .removePrefix("/").removeSuffix("/")
-        if (path.isEmpty()) return null
-        val rootDirLabel = path.substringBefore('/')
-        val childPath = path.substringAfter('/', missingDelimiterValue = "")
-        val file = if (rootDirLabel.equals(LABEL_DATA_DIR, true) && dataDir != null) {
-            File(dataDir, childPath)
-        } else if (rootDirLabel.equals(LABEL_DE_DATA_DIR, true) && deDataDir != null) {
-            File(deDataDir, childPath)
-        } else if (rootDirLabel.equals(LABEL_EX_DATA_DIR, true) && exDataDir != null) {
-            File(exDataDir, childPath)
-        } else if (rootDirLabel.equals(LABEL_OBB_DIR, true) && obbDir != null) {
-            File(obbDir, childPath)
-        } else throw FileNotFoundException("$documentId not found")
+        if (packageName.isEmpty() || documentId == packageName) return null
+        if (!documentId.startsWith("$packageName/")) {
+            throw FileNotFoundException("$documentId not found")
+        }
+        val raw = documentId.substring(packageName.length + 1).trimEnd('/')
+        if (raw.isEmpty()) return null
+        val segments = raw.split('/')
+        if (segments.any { it.isEmpty() || it == "." || it == ".." }) {
+            throw FileNotFoundException("$documentId not found")
+        }
+        val rootDirLabel = segments[0]
+        val childSegments = segments.drop(1)
+        val rootDir = when {
+            rootDirLabel.equals(LABEL_DATA_DIR, true) -> dataDir
+            rootDirLabel.equals(LABEL_DE_DATA_DIR, true) -> deDataDir
+            rootDirLabel.equals(LABEL_EX_DATA_DIR, true) -> exDataDir
+            rootDirLabel.equals(LABEL_OBB_DIR, true) -> obbDir
+            else -> null
+        } ?: throw FileNotFoundException("$documentId not found")
+        val file = if (childSegments.isEmpty()) {
+            rootDir
+        } else {
+            File(rootDir, childSegments.joinToString(File.separator))
+        }
+        if (!isWithin(rootDir, file)) {
+            throw FileNotFoundException("$documentId not found")
+        }
         if (check) try {
             Os.lstat(file.path)
         } catch (_: Exception) {
@@ -275,16 +423,20 @@ class BiliDocumentsProvider : DocumentsProvider() {
             }
             return this
         }
+        if (!isInAllowedRoots(finalFile)) {
+            return this
+        }
         var flags = if (finalFile.isDirectory && finalFile.canWrite())
             DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE
         else if (finalFile.isFile && finalFile.canWrite())
             DocumentsContract.Document.FLAG_SUPPORTS_WRITE
         else 0
-        if (finalFile.parentFile.let { it != null && it.canWrite() })
+        if (!isRootDir(finalFile) && finalFile.parentFile.let { it != null && it.canWrite() }) {
             flags = flags or DocumentsContract.Document.FLAG_SUPPORTS_DELETE or
                     DocumentsContract.Document.FLAG_SUPPORTS_RENAME or
                     DocumentsContract.Document.FLAG_SUPPORTS_REMOVE or
                     DocumentsContract.Document.FLAG_SUPPORTS_MOVE
+        }
         val path = finalFile.path
         var extraInfo = false
         val name = when {

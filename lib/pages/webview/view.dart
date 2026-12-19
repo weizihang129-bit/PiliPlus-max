@@ -28,6 +28,28 @@ import 'package:webview_platform_interface/webview_platform_interface.dart'
 
 final _prefixRegex = RegExp(r'^(?!(https?://))\S+://', caseSensitive: false);
 
+bool _isSupportedWebUrl(String url) {
+  final uri = Uri.tryParse(url);
+  return uri != null &&
+      (uri.scheme == 'http' || uri.scheme == 'https') &&
+      uri.host.isNotEmpty;
+}
+
+bool _isNoteAppUrl(String url) {
+  final uri = Uri.tryParse(url);
+  return uri != null &&
+      uri.scheme == 'https' &&
+      uri.host.toLowerCase() == 'www.bilibili.com' &&
+      uri.path.startsWith('/h5/note-app');
+}
+
+bool _isLiveUrl(String url) {
+  final uri = Uri.tryParse(url);
+  return uri != null &&
+      uri.scheme == 'https' &&
+      uri.host.toLowerCase() == 'live.bilibili.com';
+}
+
 class WebviewPage extends StatefulWidget {
   const WebviewPage({
     super.key,
@@ -60,7 +82,8 @@ class _WebviewPageState extends State<WebviewPage> with RouteAware {
   void initState() {
     super.initState();
     final parameters = Get.parameters;
-    _currentUrl = (widget.url ?? parameters['url']!).http2https;
+    final rawUrl = (widget.url ?? parameters['url']!).http2https;
+    _currentUrl = _isSupportedWebUrl(rawUrl) ? rawUrl : '';
     _title = _currentUrl.obs;
     userAgent = switch (parameters['uaType']) {
       'pc' => BrowserUa.pc,
@@ -210,7 +233,7 @@ class _WebviewPageState extends State<WebviewPage> with RouteAware {
     return [
       if (cookieJs.isNotEmpty)
         WebViewUserScript(source: cookieJs, forMainFrameOnly: false),
-      if (_currentUrl.startsWith('https://www.bilibili.com/h5/note-app'))
+      if (_isNoteAppUrl(_currentUrl))
         const WebViewUserScript(
           source: """
 document.addEventListener('click', function(e) {
@@ -228,7 +251,7 @@ document.addEventListener('click', function(e) {
 """,
           forMainFrameOnly: false,
         ),
-      if (_currentUrl.startsWith('https://live.bilibili.com'))
+      if (_isLiveUrl(_currentUrl))
         const WebViewUserScript(
           source: """
 (function() {
@@ -301,8 +324,11 @@ document.addEventListener('click', function(e) {
             final uri = Uri.tryParse(_currentUrl);
             final targetOid =
                 uri?.queryParameters['oid'] ?? widget.oid?.toString();
-            if (targetOid != null) {
-              PiliScheme.videoPush(int.parse(targetOid), null);
+            final parsedOid = targetOid == null
+                ? null
+                : int.tryParse(targetOid);
+            if (parsedOid != null) {
+              PiliScheme.videoPush(parsedOid, null);
             }
           }
         },
@@ -337,6 +363,12 @@ document.addEventListener('click', function(e) {
 
   @override
   Widget build(BuildContext context) {
+    if (_currentUrl.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('网页')),
+        body: const Center(child: Text('不支持的链接')),
+      );
+    }
     if (Platform.isLinux) {
       return _buildLinuxView(context);
     }
@@ -374,7 +406,11 @@ document.addEventListener('click', function(e) {
                   algorithmicDarkeningAllowed: true,
                   useShouldOverrideUrlLoading: true,
                   userAgent: userAgent,
-                  mixedContentMode: MixedContentMode.MIXED_CONTENT_ALWAYS_ALLOW,
+                  mixedContentMode: MixedContentMode.MIXED_CONTENT_NEVER_ALLOW,
+                  allowFileAccess: false,
+                  allowContentAccess: false,
+                  safeBrowsingEnabled: true,
+                  isFraudulentWebsiteWarningEnabled: true,
                 ),
                 initialUrlRequest: URLRequest(
                   url: WebUri.uri(Uri.tryParse(_currentUrl) ?? Uri()),
@@ -393,8 +429,11 @@ document.addEventListener('click', function(e) {
                         WebUri? uri = await controller.getUrl();
                         if (uri != null) {
                           String? oid = uri.queryParameters['oid'];
-                          if (oid != null) {
-                            PiliScheme.videoPush(int.parse(oid), null);
+                          final parsedOid = oid == null
+                              ? null
+                              : int.tryParse(oid);
+                          if (parsedOid != null) {
+                            PiliScheme.videoPush(parsedOid, null);
                           }
                         }
                       },
@@ -408,28 +447,37 @@ document.addEventListener('click', function(e) {
                 },
                 onCloseWindow: (controller) => Get.back(),
                 onLoadStop: (controller, uri) {
-                  final url = uri.toString();
-                  if (url.startsWith('https://www.bilibili.com/h5/note-app')) {
+                  final url = uri?.toString() ?? '';
+                  if (_isNoteAppUrl(url)) {
                     controller
                       ..evaluateJavascript(
                         source: """
-document.querySelector('.finish-btn').addEventListener('click', function() {
+(function() {
+  var el = document.querySelector('.finish-btn');
+  if (el) el.addEventListener('click', function() {
     window.flutter_inappwebview.callHandler('finishButtonClicked');
-});
+  });
+})();
 """,
                       )
                       ..evaluateJavascript(
                         source: """
-document.querySelector('.info-bar').addEventListener('click', function() {
+(function() {
+  var el = document.querySelector('.info-bar');
+  if (el) el.addEventListener('click', function() {
     window.flutter_inappwebview.callHandler('infoBarClicked');
-});
+  });
+})();
 """,
                       );
-                  } else if (url.startsWith('https://live.bilibili.com')) {
+                  } else if (_isLiveUrl(url)) {
                     controller.evaluateJavascript(
                       source: '''
-document.styleSheets[0].insertRule('div.open-app-btn.bili-btn-warp {display:none;}', 0);
-document.styleSheets[0].insertRule('#app__display-area > div.control-panel {display:none;}', 0);
+(function() {
+  if (!document.styleSheets || !document.styleSheets[0]) return;
+  document.styleSheets[0].insertRule('div.open-app-btn.bili-btn-warp {display:none;}', 0);
+  document.styleSheets[0].insertRule('#app__display-area > div.control-panel {display:none;}', 0);
+})();
                   ''',
                     );
                   }

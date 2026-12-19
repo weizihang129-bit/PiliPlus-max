@@ -542,6 +542,15 @@ Future<void> _handleZipUpdateResult() async {
       builder: (context) {
         final colorScheme = ColorScheme.of(context);
         final detail = result.message.trim();
+        final rollbackFailed =
+            result.stage == 'rollback' || detail.contains('回滚失败');
+        final text = detail.isEmpty
+            ? (rollbackFailed
+                  ? '更新失败且自动回滚未完成，请查看更新日志并手动恢复程序文件；用户数据未受影响。'
+                  : '更新未完成，已恢复旧版本。')
+            : rollbackFailed
+            ? '$detail\n\n自动回滚未完成，请按上方备份目录手动恢复程序文件；用户数据目录未改动。'
+            : '$detail\n\n当前仍为 v${BuildConfig.versionName}，原程序与用户数据未受影响。';
         return AlertDialog(
           title: const Text('从压缩包更新失败'),
           content: Column(
@@ -549,9 +558,7 @@ Future<void> _handleZipUpdateResult() async {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                detail.isEmpty
-                    ? '更新未完成，已恢复旧版本。'
-                    : '$detail\n\n当前仍为 v${BuildConfig.versionName}，原程序与用户数据未受影响。',
+                text,
                 style: const TextStyle(fontSize: 14, height: 1.5),
               ),
               const SizedBox(height: 8),
@@ -581,19 +588,21 @@ void _showStartupError(String detail) {
     const hint =
         '本地数据文件夹被另一个 PiliPlus 占用，通常是旧版本还留在后台或系统托盘里没有退出。\n\n'
         '请先在任务栏、系统托盘里把旧版本完全退出，再重新打开本程序。';
-    final msgBox = ffi.DynamicLibrary.open('user32.dll').lookupFunction<
-        ffi.Int32 Function(
-          ffi.IntPtr,
-          ffi.Pointer<Utf16>,
-          ffi.Pointer<Utf16>,
-          ffi.Uint32,
-        ),
-        int Function(
-          int,
-          ffi.Pointer<Utf16>,
-          ffi.Pointer<Utf16>,
-          int,
-        )>('MessageBoxW');
+    final msgBox = ffi.DynamicLibrary.open('user32.dll')
+        .lookupFunction<
+          ffi.Int32 Function(
+            ffi.IntPtr,
+            ffi.Pointer<Utf16>,
+            ffi.Pointer<Utf16>,
+            ffi.Uint32,
+          ),
+          int Function(
+            int,
+            ffi.Pointer<Utf16>,
+            ffi.Pointer<Utf16>,
+            int,
+          )
+        >('MessageBoxW');
     final text = '$hint\n\n$detail'.toNativeUtf16();
     final title = 'PiliPlus 启动失败'.toNativeUtf16();
     // MB_OK | MB_ICONWARNING | MB_TOPMOST

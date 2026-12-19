@@ -15,7 +15,7 @@
 ![GitHub last commit](https://img.shields.io/github/last-commit/weizihang129-bit/PiliPlus-max)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
-**当前版本：`2.2.1.81`（versionCode 2026120781）** · 上游基线 `tag 2.2.1`
+**当前版本：`2.2.1.82`（versionCode 2026120782）** · 上游基线 `tag 2.2.1`
 
 </div>
 
@@ -101,6 +101,7 @@
 - [x] 把本项目 Windows 发布 zip 拖到软件窗口任意位置（主界面、视频页、设置页等）即可自动进入更新流程：校验包完整性与版本 → 解压准备 → 退出替换 → 重启；无需先进入设置页
 - [x] 拖入非 zip 仅提示不操作；损坏包、同版本或低版本包会被拒绝并提示原因，原程序与用户数据不动；更新器退出替换失败自动回滚，残留暂存目录自动清理
 - [x] 更新器子进程的工作目录固定切到系统临时目录，避免备份旧安装目录时因「当前目录占用」失败；替换前重试等待最长 20 秒
+- [x] 更新包内置 RSA-3072 签名清单（`update_manifest.json` + `update_manifest.sig`）：App 用内置公钥验签并逐文件复核 SHA-256 与 exe 版本，缺失/伪造签名、清单与文件不一致或旧版无签名包一律拒绝（2.2.1.82）
 
 ### 小窗播放（原生实现）
 
@@ -131,6 +132,7 @@
 - [x] 置顶归位：动态页与 UP 主页共用同一套置顶排序，两处表现一致
 - [x] 空降助手：默认 `https://bsb.prts.cc`，地址末尾不能带 `/`，否则拼出 `//api`
 - [x] 启动图标：Android 13+ 自适应图标固定白底，避免 Material You 取色把白底染灰
+- [x] 安全加固（2.2.1.82）：代理分支不再无条件跳过 TLS 证书校验；WebView/Geetest 仅允许 http/https、关闭 file/content 访问与混合内容并开启 Safe Browsing；评论区反诈第三方请求仅发送 4 个登录 Cookie，无登录态不调用、异常回退内置检查，开启前弹确认；Android 文件提供器拒绝路径穿越与越界符号链接；深链精确域名判断并防护畸形输入；小窗探测增加代际校验防竞争
 
 ## 功能
 
@@ -174,6 +176,8 @@ python tools/pack-win.py            # 打 zip
 ```
 
 依赖自备：Flutter 3.47.9、JDK 17+、Android SDK build-tools 35+、Visual Studio C++ 工具链。
+
+Windows 打包需自备 RSA 私钥并设置环境变量 `PILIPLUS_UPDATE_KEY`（私钥 PEM 路径），必要时用 `PILIPLUS_OPENSSL` 指定 openssl；缺少时打包脚本拒绝生成包。
 
 `pili_release.json` 不入库，新克隆的仓库没有这个文件，跑一次 `tools/bump-version.sh` 会生成；构建必须带 `--dart-define-from-file=pili_release.json`。
 

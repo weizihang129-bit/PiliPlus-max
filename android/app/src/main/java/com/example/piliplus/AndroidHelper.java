@@ -244,6 +244,7 @@ public final class AndroidHelper {
             ShortcutManager shortcutManager = context.getSystemService(ShortcutManager.class);
             if (shortcutManager != null && shortcutManager.isRequestPinShortcutSupported()) {
                 Bitmap bitmap = BitmapFactory.decodeFile(icon);
+                if (bitmap == null) return;
                 ShortcutInfo shortcut = new ShortcutInfo.Builder(context, id)
                         .setShortLabel(label)
                         .setIcon(Icon.createWithAdaptiveBitmap(bitmap))

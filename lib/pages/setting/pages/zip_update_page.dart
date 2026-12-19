@@ -14,7 +14,7 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// 路由 `/zipUpdate`，入口在「其它设置」的「检查更新」下方，仅 Windows 显示。
 /// 拖入本项目发布的 Windows 压缩包（PiliPlus_max_<版本>_Windows_x64.zip）后：
-/// 校验（zip 完整性 / 目录结构 / exe 版本必须高于当前版本 / 全量 CRC）
+/// 校验（zip 完整性 / 目录结构 / 签名清单与全量 SHA-256 / exe 版本必须高于当前版本）
 /// → 解压准备（临时目录，不动现有程序）→ 应用更新（独立更新器在应用退出后
 /// 备份旧目录、替换并拉起新版本，失败自动回滚）→ 重启。
 /// 不修改 `%APPDATA%\PiliPlusBuild\piliplus` 下的配置与用户数据。
@@ -91,7 +91,9 @@ class _ZipUpdatePageState extends State<ZipUpdatePage> {
       orElse: () => '',
     );
     if (zip.isEmpty) {
-      SmartDialog.showToast('请拖入 .zip 格式的 Windows 发布压缩包（PiliPlus_max_<版本>_Windows_x64.zip）');
+      SmartDialog.showToast(
+        '请拖入 .zip 格式的 Windows 发布压缩包（PiliPlus_max_<版本>_Windows_x64.zip）',
+      );
       return;
     }
     await _startUpdate(zip);
@@ -403,18 +405,16 @@ class _ZipUpdatePageState extends State<ZipUpdatePage> {
     final statusColor = switch (_status) {
       _UpdateStatus.failed => colorScheme.error,
       _UpdateStatus.success || _UpdateStatus.applying => colorScheme.primary,
-      _UpdateStatus.verifying || _UpdateStatus.extracting =>
-        colorScheme.primary,
+      _UpdateStatus.verifying ||
+      _UpdateStatus.extracting => colorScheme.primary,
       _UpdateStatus.idle => colorScheme.outline,
     };
     final statusText = switch (_status) {
       _UpdateStatus.idle => _message ?? '等待拖入 Windows 发布压缩包',
       _UpdateStatus.verifying =>
-        '正在校验压缩包完整性、目录结构与版本信息…${_progressTotal > 0 ? '（$_progressCurrent / $_progressTotal）' : ''}',
+        '正在校验压缩包完整性、目录结构、签名清单与版本信息…${_progressTotal > 0 ? '（$_progressCurrent / $_progressTotal）' : ''}',
       _UpdateStatus.extracting =>
-        '校验通过：v${_package?.versionName ?? ''}${
-            _package == null ? '' : '（当前 v${BuildConfig.versionName}）'
-        }，正在解压到临时目录…${_progressTotal > 0 ? '（$_progressCurrent / $_progressTotal）' : ''}',
+        '校验通过：v${_package?.versionName ?? ''}${_package == null ? '' : '（当前 v${BuildConfig.versionName}）'}，正在解压到临时目录…${_progressTotal > 0 ? '（$_progressCurrent / $_progressTotal）' : ''}',
       _UpdateStatus.applying => '正在应用更新：应用即将自动退出并完成替换、重启…',
       _UpdateStatus.success => '更新成功',
       _UpdateStatus.failed => '',
@@ -610,8 +610,8 @@ class _ZipUpdatePageState extends State<ZipUpdatePage> {
   Widget _buildNotes(ColorScheme colorScheme) {
     const notes = [
       '直接拖到软件窗口任意位置即可自动进入并开始更新，无需先打开本页',
-      '只接受本项目 Windows 发布包（PiliPlus_max_<版本>_Windows_x64.zip），包内版本必须高于当前版本',
-      '同版本、低版本、损坏包、无关压缩包都会被拒绝，现有程序与文件不受影响',
+      '只接受带本项目签名清单的 Windows 发布包（PiliPlus_max_<版本>_Windows_x64.zip），包内版本必须高于当前版本且文件哈希一致',
+      '未签名、被篡改、同版本、低版本、损坏包与无关压缩包都会被拒绝，现有程序与文件不受影响',
       '应用更新时程序会自动退出并重启；替换失败会自动恢复旧版本',
       '不会改动 %APPDATA%\\PiliPlusBuild\\piliplus 下的配置与用户数据',
     ];

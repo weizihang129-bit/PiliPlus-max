@@ -67,7 +67,24 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
         title: const Text('确定禁用 SSL 证书验证？'),
         content: const Text('禁用容易受到中间人攻击'),
       );
-      if (!val) return;
+      if (!val) {
+        if (mounted) setState(() {});
+        return;
+      }
+    }
+    if (!mounted) return;
+    if (val && widget.setKey == SettingBoxKey.biliSendCommAntifraud) {
+      val = await showConfirmDialog(
+        context: context,
+        title: const Text('允许向「哔哩发评反诈」发送登录信息？'),
+        content: const Text(
+          '开启后，检查评论时会调用已安装的第三方应用「哔哩发评反诈」，并仅发送必要的登录 Cookie（SESSDATA、bili_jct、DedeUserID 等）用于身份校验。请确认你信任该应用；应用未安装或调用失败时会自动改用内置检查。',
+        ),
+      );
+      if (!val) {
+        if (mounted) setState(() {});
+        return;
+      }
     }
 
     await GStorage.setting.put(widget.setKey, val);

@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'dart:ffi' as ffi;
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:PiliPlus/build_config.dart';
+import 'package:PiliPlus/utils/windows/update_manifest.dart';
 import 'package:PiliPlus/utils/windows/updater_script.dart';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
@@ -139,7 +141,6 @@ class _ZipWorkerRequest {
   final String? stageNewDir;
   final int currentVersionCode;
   final String currentVersionName;
-  final String? expectedExeSha256;
 
   const _ZipWorkerRequest({
     required this.action,
@@ -147,7 +148,6 @@ class _ZipWorkerRequest {
     this.stageNewDir,
     this.currentVersionCode = 0,
     this.currentVersionName = '',
-    this.expectedExeSha256,
   });
 }
 
@@ -155,16 +155,48 @@ class _ZipLayout {
   final List<ArchiveFile> files;
   final int totalBytes;
   final ArchiveFile exe;
+  final ArchiveFile manifest;
+  final ArchiveFile manifestSig;
 
-  const _ZipLayout(this.files, this.totalBytes, this.exe);
+  const _ZipLayout(
+    this.files,
+    this.totalBytes,
+    this.exe,
+    this.manifest,
+    this.manifestSig,
+  );
 }
 
-class _NullByteSink implements Sink<List<int>> {
+class _DigestSink implements Sink<Digest> {
+  Digest? value;
+
   @override
-  void add(List<int> data) {}
+  void add(Digest data) {
+    value = data;
+  }
 
   @override
   void close() {}
+}
+
+class _CappedBytesSink implements Sink<List<int>> {
+  final int maxBytes;
+  final _builder = BytesBuilder(copy: false);
+
+  _CappedBytesSink(this.maxBytes);
+
+  @override
+  void add(List<int> data) {
+    if (_builder.length + data.length > maxBytes) {
+      throw const ZipUpdateException('压缩包内签名文件大小异常，已拒绝');
+    }
+    _builder.add(data);
+  }
+
+  @override
+  void close() {}
+
+  Uint8List takeBytes() => _builder.takeBytes();
 }
 
 abstract final class ZipUpdateService {
@@ -178,7 +210,7 @@ abstract final class ZipUpdateService {
   static Directory get _updaterTempDir =>
       Directory(p.join(Directory.systemTemp.path, 'PiliPlusUpdater'));
 
-  /// 校验压缩包：zip 完整性、目录结构、exe 版本、全量 CRC、版本必须高于当前版本。
+  /// 校验压缩包：zip 完整性、目录结构、RSA-SHA256 签名清单、全量 SHA-256、exe 版本。
   /// 校验过程只读压缩包，不改动任何程序文件。
   static Future<ZipPackageInfo> verifyPackage(
     String zipPath, {
@@ -274,7 +306,6 @@ abstract final class ZipUpdateService {
         action: 'extract',
         zipPath: info.zipPath,
         stageNewDir: stageNewDir,
-        expectedExeSha256: info.exeSha256,
       ),
       onProgress: onProgress,
       cancelToken: cancelToken,
@@ -332,8 +363,9 @@ abstract final class ZipUpdateService {
     String? tempDirOverride,
   }) async {
     final psExe = await _ensurePowerShell();
-    final tempDir =
-        tempDirOverride == null ? _updaterTempDir : Directory(tempDirOverride);
+    final tempDir = tempDirOverride == null
+        ? _updaterTempDir
+        : Directory(tempDirOverride);
     try {
       if (!tempDir.existsSync()) tempDir.createSync(recursive: true);
     } catch (e) {
@@ -605,7 +637,9 @@ abstract final class ZipUpdateService {
         const ['-NoProfile', '-NonInteractive', '-Command', 'exit 0'],
       ).timeout(const Duration(seconds: 15));
       if (res.exitCode != 0) {
-        throw const ZipUpdateException('系统 PowerShell 无法运行（可能被安全策略禁用），无法自动完成更新');
+        throw const ZipUpdateException(
+          '系统 PowerShell 无法运行（可能被安全策略禁用），无法自动完成更新',
+        );
       }
       return exe;
     } on ZipUpdateException {
@@ -684,7 +718,9 @@ Future<Map<String, Object?>> _verifyZip(
     try {
       input = InputFileStream(req.zipPath);
     } catch (e) {
-      throw ZipUpdateException('无法读取压缩包（可能正被其它程序占用或没有读取权限）：${_describeError(e)}');
+      throw ZipUpdateException(
+        '无法读取压缩包（可能正被其它程序占用或没有读取权限）：${_describeError(e)}',
+      );
     }
     try {
       archive = ZipDecoder().decodeStream(input, verify: true);
@@ -694,20 +730,30 @@ Future<Map<String, Object?>> _verifyZip(
       throw ZipUpdateException('压缩包已损坏或不是有效的 zip 文件（${_describeError(e)}）');
     }
     final layout = _inspectArchive(archive);
-
-    // 读取包内 exe 的版本资源（FileVersion / ProductName）
-    final exeBytes = layout.exe.readBytes();
-    if (exeBytes == null || exeBytes.isEmpty) {
-      throw const ZipUpdateException('无法读取包内可执行文件，压缩包可能已损坏');
+    final manifest = _verifyAndLoadManifest(layout);
+    if (req.currentVersionCode <= 1) {
+      throw const ZipUpdateException('当前为开发构建，无法比较版本号，不支持从压缩包更新');
     }
-    final exeSha = sha256.convert(exeBytes).toString();
+    if (manifest.versionCode == req.currentVersionCode) {
+      throw ZipUpdateException('压缩包版本与当前版本相同（${manifest.versionName}），无需更新');
+    }
+    if (manifest.versionCode < req.currentVersionCode) {
+      throw ZipUpdateException(
+        '压缩包版本 ${manifest.versionName} 低于当前版本 ${req.currentVersionName}，不允许降级，已拒绝',
+      );
+    }
+    _payloadEntriesBySub(layout, manifest);
+
+    const prefix = '$_kRootDirName/';
     final tmpDir = Directory.systemTemp.createTempSync('piliplus_ver_');
     try {
       final tmpExe = p.join(tmpDir.path, 'app.exe');
-      File(tmpExe).writeAsBytesSync(exeBytes, flush: true);
+      _writeArchiveFileToFile(layout.exe, tmpExe);
       final info = _readExeVersionInfo(tmpExe);
       if (info == null) {
-        throw const ZipUpdateException('无法读取包内版本信息，不是 PiliPlus max 的 Windows 发布包');
+        throw const ZipUpdateException(
+          '无法读取包内版本信息，不是 PiliPlus max 的 Windows 发布包',
+        );
       }
       final product = info.productName.trim();
       if (product != _kProductName) {
@@ -718,31 +764,37 @@ Future<Map<String, Object?>> _verifyZip(
       final parsed = _parseExeVersion(info.fileVersion);
       if (parsed == null) {
         final shown = info.fileVersion.trim();
-        throw ZipUpdateException('包内版本信息格式无法识别（${shown.isEmpty ? '空' : shown}），已拒绝');
-      }
-      final (versionName, versionCode) = parsed;
-      if (req.currentVersionCode <= 1) {
-        throw const ZipUpdateException('当前为开发构建，无法比较版本号，不支持从压缩包更新');
-      }
-      if (versionCode == req.currentVersionCode) {
-        throw ZipUpdateException('压缩包版本与当前版本相同（$versionName），无需更新');
-      }
-      if (versionCode < req.currentVersionCode) {
         throw ZipUpdateException(
-          '压缩包版本 $versionName 低于当前版本 ${req.currentVersionName}，不允许降级，已拒绝',
+          '包内版本信息格式无法识别（${shown.isEmpty ? '空' : shown}），已拒绝',
         );
       }
+      final (versionName, versionCode) = parsed;
+      if (versionName != manifest.versionName ||
+          versionCode != manifest.versionCode) {
+        throw const ZipUpdateException('包内程序版本与更新签名清单不一致，已拒绝更新');
+      }
 
-      // 全量 CRC 校验：逐条解压到丢弃输出，不落盘
-      final sink = SinkOutputStream(_NullByteSink());
+      // 全量 SHA-256 校验：逐条流式解压到摘要输出，不落盘、不整文件进内存
       final total = layout.files.length;
       var done = 0;
       for (final f in layout.files) {
         if (isCancelled()) throw const _ZipCancelledException();
+        final sub = f.name.substring(prefix.length);
+        final expected = manifest.files[sub];
+        if (expected == null) {
+          throw ZipUpdateException('更新包包含清单之外的文件：$sub');
+        }
+        final String actual;
         try {
-          f.writeContent(sink);
+          actual = _hashArchiveFile(f);
         } catch (e) {
-          throw ZipUpdateException('压缩包数据损坏（条目 ${f.name}）：${_describeError(e)}');
+          if (e is ZipUpdateException) rethrow;
+          throw ZipUpdateException(
+            '压缩包数据损坏（条目 ${f.name}）：${_describeError(e)}',
+          );
+        }
+        if (actual != expected) {
+          throw ZipUpdateException('压缩包文件校验失败（$sub 哈希不一致），已拒绝');
         }
         done++;
         if (done == total || done % 8 == 0) {
@@ -758,7 +810,7 @@ Future<Map<String, Object?>> _verifyZip(
         'totalBytes': layout.totalBytes,
         'versionName': versionName,
         'versionCode': versionCode,
-        'exeSha256': exeSha,
+        'exeSha256': manifest.files[_kExeName] ?? '',
       };
     } finally {
       try {
@@ -798,7 +850,9 @@ Future<Map<String, Object?>> _extractZip(
     try {
       input = InputFileStream(req.zipPath);
     } catch (e) {
-      throw ZipUpdateException('无法读取压缩包（可能正被其它程序占用或没有读取权限）：${_describeError(e)}');
+      throw ZipUpdateException(
+        '无法读取压缩包（可能正被其它程序占用或没有读取权限）：${_describeError(e)}',
+      );
     }
     try {
       archive = ZipDecoder().decodeStream(input, verify: true);
@@ -806,24 +860,19 @@ Future<Map<String, Object?>> _extractZip(
       throw ZipUpdateException('压缩包已损坏或不是有效的 zip 文件（${e.message}）');
     }
     final layout = _inspectArchive(archive);
+    final manifest = _verifyAndLoadManifest(layout);
+    _payloadEntriesBySub(layout, manifest);
 
     const prefix = '$_kRootDirName/';
     final total = layout.files.length;
     var done = 0;
     var fileCount = 0;
-    final exePath = p.join(targetDir.path, _kExeName);
-    for (final e in archive.files) {
+    for (final e in layout.files) {
       if (isCancelled()) throw const _ZipCancelledException();
-      if (e.isDirectory || e.name.endsWith('/')) {
-        final dirName = e.name.replaceAll('/', p.separator);
-        final dirPath = p.canonicalize(p.join(targetDir.path, dirName));
-        if (p.isWithin(targetCanon, dirPath)) {
-          Directory(dirPath).createSync(recursive: true);
-        }
-        continue;
-      }
       final rel = e.name.substring(prefix.length);
-      final outPath = p.canonicalize(p.joinAll([targetDir.path, ...rel.split('/')]));
+      final outPath = p.canonicalize(
+        p.joinAll([targetDir.path, ...rel.split('/')]),
+      );
       if (!p.isWithin(targetCanon, outPath)) {
         throw ZipUpdateException('压缩包内包含非法路径：${e.name}');
       }
@@ -844,16 +893,52 @@ Future<Map<String, Object?>> _extractZip(
     }
     reply.send({'type': 'progress', 'current': total, 'total': total});
 
-    // 解压后核对 exe 与前面校验时的哈希一致
-    final extractedExe = File(exePath);
-    if (!extractedExe.existsSync()) {
-      throw const ZipUpdateException('解压后缺少 PiliPlus max.exe，已清理临时目录');
+    // 解压后全量复核：文件集合必须与签名清单完全一致，且逐文件流式哈希一致
+    final extracted = <String, File>{};
+    for (final entity in targetDir.listSync(
+      recursive: true,
+      followLinks: false,
+    )) {
+      if (entity is Link) {
+        throw ZipUpdateException('解压结果包含符号链接，已清理临时目录：${entity.path}');
+      }
+      if (entity is Directory) continue;
+      if (entity is! File) {
+        throw const ZipUpdateException('解压结果包含不支持的文件类型，已清理临时目录');
+      }
+      final rel = p
+          .relative(entity.path, from: targetDir.path)
+          .replaceAll(p.separator, '/');
+      if (rel.isEmpty ||
+          rel == '..' ||
+          rel.startsWith('../') ||
+          p.isAbsolute(rel)) {
+        throw ZipUpdateException('解压结果包含非法路径：$rel');
+      }
+      if (!manifest.files.containsKey(rel)) {
+        throw ZipUpdateException('解压结果包含清单之外的文件：$rel');
+      }
+      extracted[rel] = entity;
     }
-    final expectedSha = req.expectedExeSha256;
-    if (expectedSha != null && expectedSha.isNotEmpty) {
-      final actualSha = sha256.convert(extractedExe.readAsBytesSync()).toString();
-      if (actualSha != expectedSha) {
-        throw const ZipUpdateException('解压后校验失败（可执行文件不一致），已清理临时目录');
+    if (extracted.length != manifest.files.length) {
+      throw const ZipUpdateException('解压结果文件数量与签名清单不一致，已清理临时目录');
+    }
+    for (final entry in manifest.files.entries) {
+      if (isCancelled()) throw const _ZipCancelledException();
+      final file = extracted[entry.key];
+      if (file == null || !file.existsSync()) {
+        throw ZipUpdateException('解压后缺少文件：${entry.key}，已清理临时目录');
+      }
+      final String actual;
+      try {
+        actual = _sha256File(file);
+      } catch (e) {
+        throw ZipUpdateException(
+          '解压后校验读取失败（${entry.key}）：${_describeError(e)}',
+        );
+      }
+      if (actual != entry.value) {
+        throw ZipUpdateException('解压后校验失败（${entry.key} 哈希不一致），已清理临时目录');
       }
     }
     ok = true;
@@ -876,7 +961,138 @@ Future<Map<String, Object?>> _extractZip(
   }
 }
 
-/// 检查 zip 结构：单顶层目录、无越界路径/符号链接、必含文件齐全
+UpdateManifest _verifyAndLoadManifest(_ZipLayout layout) {
+  final manifestBytes = _readArchiveBytes(
+    layout.manifest,
+    kUpdateManifestMaxBytes,
+  );
+  final sigBytes = _readArchiveBytes(
+    layout.manifestSig,
+    kUpdateSignatureMaxBytes,
+  );
+  final String signature;
+  try {
+    signature = utf8.decode(sigBytes).trim();
+  } catch (_) {
+    throw const ZipUpdateException('更新签名文件编码无效，已拒绝');
+  }
+  if (signature.isEmpty ||
+      !verifyUpdateManifestSignature(manifestBytes, signature)) {
+    throw const ZipUpdateException(
+      '更新包签名校验失败：不是本项目私钥签名的发布包，已拒绝',
+    );
+  }
+  try {
+    return UpdateManifest.parse(manifestBytes);
+  } on UpdateManifestException catch (e) {
+    throw ZipUpdateException('更新签名清单无效：${e.message}');
+  }
+}
+
+List<int> _readArchiveBytes(ArchiveFile file, int maxBytes) {
+  if (file.size > maxBytes) {
+    throw ZipUpdateException('压缩包内 ${file.name} 大小异常，已拒绝');
+  }
+  final capped = _CappedBytesSink(maxBytes);
+  final out = SinkOutputStream(capped);
+  try {
+    file.writeContent(out);
+    out.closeSync();
+  } catch (e) {
+    if (e is ZipUpdateException) rethrow;
+    throw ZipUpdateException(
+      '读取压缩包内 ${file.name} 失败：${_describeError(e)}',
+    );
+  }
+  return capped.takeBytes();
+}
+
+Map<String, ArchiveFile> _payloadEntriesBySub(
+  _ZipLayout layout,
+  UpdateManifest manifest,
+) {
+  const prefix = '$_kRootDirName/';
+  final map = <String, ArchiveFile>{};
+  for (final f in layout.files) {
+    final sub = f.name.substring(prefix.length);
+    if (map.containsKey(sub)) {
+      throw ZipUpdateException('压缩包包含重复文件：$sub');
+    }
+    map[sub] = f;
+  }
+  if (manifest.files.length != map.length) {
+    throw ZipUpdateException(
+      '更新清单文件数量（${manifest.files.length}）与实际文件数量（${map.length}）不一致，已拒绝',
+    );
+  }
+  for (final key in manifest.files.keys) {
+    if (!map.containsKey(key)) {
+      throw ZipUpdateException('更新包缺少签名清单中的文件：$key');
+    }
+  }
+  for (final key in map.keys) {
+    if (!manifest.files.containsKey(key)) {
+      throw ZipUpdateException('更新包包含签名清单之外的文件：$key');
+    }
+  }
+  return map;
+}
+
+String _hashArchiveFile(ArchiveFile file) {
+  final digestSink = _DigestSink();
+  final cryptoSink = sha256.startChunkedConversion(digestSink);
+  final out = SinkOutputStream(cryptoSink);
+  try {
+    file.writeContent(out);
+    out.closeSync();
+  } catch (e) {
+    if (e is ZipUpdateException) rethrow;
+    throw ZipUpdateException('压缩包数据损坏（条目 ${file.name}）：${_describeError(e)}');
+  }
+  final digest = digestSink.value;
+  if (digest == null) {
+    throw ZipUpdateException('压缩包条目摘要计算失败：${file.name}');
+  }
+  return digest.toString();
+}
+
+void _writeArchiveFileToFile(ArchiveFile file, String path) {
+  final out = OutputFileStream(path, bufferSize: 1 << 20);
+  try {
+    file.writeContent(out);
+  } catch (e) {
+    try {
+      out.closeSync();
+    } catch (_) {}
+    throw ZipUpdateException('读取包内可执行文件失败：${_describeError(e)}');
+  }
+  try {
+    out.closeSync();
+  } catch (e) {
+    throw ZipUpdateException('写入包内可执行文件失败：${_describeError(e)}');
+  }
+}
+
+String _sha256File(File file) {
+  final raf = file.openSync();
+  final digestSink = _DigestSink();
+  final sink = sha256.startChunkedConversion(digestSink);
+  try {
+    while (true) {
+      final chunk = raf.readSync(1 << 20);
+      if (chunk.isEmpty) break;
+      sink.add(chunk);
+    }
+    sink.close();
+  } finally {
+    raf.closeSync();
+  }
+  final digest = digestSink.value;
+  if (digest == null) throw const FormatException('hash failed');
+  return digest.toString();
+}
+
+/// 检查 zip 结构：单顶层目录、无越界路径/符号链接/重复条目、必含签名清单与运行文件
 _ZipLayout _inspectArchive(Archive archive) {
   final rawEntries = archive.files;
   if (rawEntries.isEmpty) {
@@ -887,8 +1103,11 @@ _ZipLayout _inspectArchive(Archive archive) {
   }
   const prefix = '$_kRootDirName/';
   final files = <ArchiveFile>[];
+  final seenNames = <String>{};
   var totalBytes = 0;
   ArchiveFile? exeEntry;
+  ArchiveFile? manifestEntry;
+  ArchiveFile? sigEntry;
   var hasFlutterDll = false;
   var hasAppSo = false;
   var hasIcu = false;
@@ -901,9 +1120,21 @@ _ZipLayout _inspectArchive(Archive archive) {
         _kDriveRegExp.hasMatch(name)) {
       throw ZipUpdateException('压缩包内包含非法路径：$name');
     }
-    final segs = name.split('/');
-    if (segs.any((s) => s == '..' || s == '.')) {
+    final checkName = name.endsWith('/')
+        ? name.substring(0, name.length - 1)
+        : name;
+    if (checkName.isEmpty) {
+      throw ZipUpdateException('压缩包内包含非法路径：$name');
+    }
+    final segs = checkName.split('/');
+    if (segs.any((s) => s.isEmpty || s == '..' || s == '.')) {
       throw ZipUpdateException('压缩包内包含非法路径（目录跳转）：$name');
+    }
+    if (!seenNames.add(checkName)) {
+      throw ZipUpdateException('压缩包包含重复条目：$name');
+    }
+    if (e.isSymbolicLink) {
+      throw ZipUpdateException('压缩包内包含符号链接，已拒绝：$name');
     }
     if (name == _kRootDirName || name == prefix) continue;
     if (!name.startsWith(prefix)) {
@@ -911,16 +1142,27 @@ _ZipLayout _inspectArchive(Archive archive) {
         '不是 PiliPlus max 的 Windows 发布包（压缩包顶层应只有 PiliPlus_max/ 目录）',
       );
     }
-    if (e.isSymbolicLink) {
-      throw ZipUpdateException('压缩包内包含符号链接，已拒绝：$name');
-    }
     if (e.isDirectory || name.endsWith('/')) continue;
+    final sub = name.substring(prefix.length);
+    if (sub == kUpdateManifestFileName) {
+      if (manifestEntry != null) {
+        throw const ZipUpdateException('压缩包包含重复的更新签名清单');
+      }
+      manifestEntry = e;
+      continue;
+    }
+    if (sub == kUpdateManifestSigFileName) {
+      if (sigEntry != null) {
+        throw const ZipUpdateException('压缩包包含重复的更新签名文件');
+      }
+      sigEntry = e;
+      continue;
+    }
     files.add(e);
     totalBytes += e.size;
     if (totalBytes > _kMaxTotalBytes) {
       throw const ZipUpdateException('压缩包解压后体积异常，已拒绝');
     }
-    final sub = name.substring(prefix.length);
     if (sub == _kExeName) {
       exeEntry = e;
     } else if (sub == 'flutter_windows.dll') {
@@ -933,6 +1175,11 @@ _ZipLayout _inspectArchive(Archive archive) {
       hasAssets = true;
     }
   }
+  if (manifestEntry == null || sigEntry == null) {
+    throw const ZipUpdateException(
+      '发布包缺少签名清单（update_manifest.json / update_manifest.sig），只接受本项目签名的 Windows 发布包',
+    );
+  }
   if (exeEntry == null) {
     throw const ZipUpdateException(
       '不是 PiliPlus max 的 Windows 发布包（缺少 PiliPlus_max/PiliPlus max.exe）',
@@ -943,7 +1190,13 @@ _ZipLayout _inspectArchive(Archive archive) {
       '发布包不完整：缺少运行所需文件（flutter_windows.dll / data/app.so / data/icudtl.dat / data/flutter_assets）',
     );
   }
-  return _ZipLayout(files, totalBytes, exeEntry);
+  return _ZipLayout(
+    files,
+    totalBytes,
+    exeEntry,
+    manifestEntry,
+    sigEntry,
+  );
 }
 
 /// 把 exe 版本资源字符串解析成 (versionName, versionCode)
@@ -992,38 +1245,44 @@ class _ExeVersionInfo {
 _ExeVersionInfo? _readExeVersionInfo(String exePath) {
   try {
     final versionDll = ffi.DynamicLibrary.open('version.dll');
-    final getSize = versionDll.lookupFunction<
-        ffi.Uint32 Function(ffi.Pointer<Utf16>, ffi.Pointer<ffi.Uint32>),
-        int Function(
-          ffi.Pointer<Utf16>,
-          ffi.Pointer<ffi.Uint32>,
-        )>('GetFileVersionInfoSizeW');
-    final getInfo = versionDll.lookupFunction<
-        ffi.Int32 Function(
-          ffi.Pointer<Utf16>,
-          ffi.Uint32,
-          ffi.Uint32,
-          ffi.Pointer<ffi.Void>,
-        ),
-        int Function(
-          ffi.Pointer<Utf16>,
-          int,
-          int,
-          ffi.Pointer<ffi.Void>,
-        )>('GetFileVersionInfoW');
-    final query = versionDll.lookupFunction<
-        ffi.Int32 Function(
-          ffi.Pointer<ffi.Void>,
-          ffi.Pointer<Utf16>,
-          ffi.Pointer<ffi.Pointer<ffi.Void>>,
-          ffi.Pointer<ffi.Uint32>,
-        ),
-        int Function(
-          ffi.Pointer<ffi.Void>,
-          ffi.Pointer<Utf16>,
-          ffi.Pointer<ffi.Pointer<ffi.Void>>,
-          ffi.Pointer<ffi.Uint32>,
-        )>('VerQueryValueW');
+    final getSize = versionDll
+        .lookupFunction<
+          ffi.Uint32 Function(ffi.Pointer<Utf16>, ffi.Pointer<ffi.Uint32>),
+          int Function(
+            ffi.Pointer<Utf16>,
+            ffi.Pointer<ffi.Uint32>,
+          )
+        >('GetFileVersionInfoSizeW');
+    final getInfo = versionDll
+        .lookupFunction<
+          ffi.Int32 Function(
+            ffi.Pointer<Utf16>,
+            ffi.Uint32,
+            ffi.Uint32,
+            ffi.Pointer<ffi.Void>,
+          ),
+          int Function(
+            ffi.Pointer<Utf16>,
+            int,
+            int,
+            ffi.Pointer<ffi.Void>,
+          )
+        >('GetFileVersionInfoW');
+    final query = versionDll
+        .lookupFunction<
+          ffi.Int32 Function(
+            ffi.Pointer<ffi.Void>,
+            ffi.Pointer<Utf16>,
+            ffi.Pointer<ffi.Pointer<ffi.Void>>,
+            ffi.Pointer<ffi.Uint32>,
+          ),
+          int Function(
+            ffi.Pointer<ffi.Void>,
+            ffi.Pointer<Utf16>,
+            ffi.Pointer<ffi.Pointer<ffi.Void>>,
+            ffi.Pointer<ffi.Uint32>,
+          )
+        >('VerQueryValueW');
 
     final pathPtr = exePath.toNativeUtf16();
     final handlePtr = calloc<ffi.Uint32>();
@@ -1057,8 +1316,8 @@ _ExeVersionInfo? _readExeVersionInfo(String exePath) {
         }
 
         String? queryString(String key) {
-          final subPtr =
-              '\\StringFileInfo\\$langHex$codePageHex\\$key'.toNativeUtf16();
+          final subPtr = '\\StringFileInfo\\$langHex$codePageHex\\$key'
+              .toNativeUtf16();
           final valPtr = calloc<ffi.Pointer<ffi.Void>>();
           final valLen = calloc<ffi.Uint32>();
           try {
@@ -1093,19 +1352,21 @@ _ExeVersionInfo? _readExeVersionInfo(String exePath) {
 int? _freeDiskBytes(String path) {
   try {
     final kernel32 = ffi.DynamicLibrary.open('kernel32.dll');
-    final getFree = kernel32.lookupFunction<
-        ffi.Int32 Function(
-          ffi.Pointer<Utf16>,
-          ffi.Pointer<ffi.Uint64>,
-          ffi.Pointer<ffi.Uint64>,
-          ffi.Pointer<ffi.Uint64>,
-        ),
-        int Function(
-          ffi.Pointer<Utf16>,
-          ffi.Pointer<ffi.Uint64>,
-          ffi.Pointer<ffi.Uint64>,
-          ffi.Pointer<ffi.Uint64>,
-        )>('GetDiskFreeSpaceExW');
+    final getFree = kernel32
+        .lookupFunction<
+          ffi.Int32 Function(
+            ffi.Pointer<Utf16>,
+            ffi.Pointer<ffi.Uint64>,
+            ffi.Pointer<ffi.Uint64>,
+            ffi.Pointer<ffi.Uint64>,
+          ),
+          int Function(
+            ffi.Pointer<Utf16>,
+            ffi.Pointer<ffi.Uint64>,
+            ffi.Pointer<ffi.Uint64>,
+            ffi.Pointer<ffi.Uint64>,
+          )
+        >('GetDiskFreeSpaceExW');
     final pathPtr = path.toNativeUtf16();
     final freeBytes = calloc<ffi.Uint64>();
     final totalBytes = calloc<ffi.Uint64>();
@@ -1160,7 +1421,12 @@ DateTime? _parseStamp(String ymd, String hms) {
   final h = int.tryParse(hms.substring(0, 2));
   final mi = int.tryParse(hms.substring(2, 4));
   final s = int.tryParse(hms.substring(4, 6));
-  if (y == null || mo == null || d == null || h == null || mi == null || s == null) {
+  if (y == null ||
+      mo == null ||
+      d == null ||
+      h == null ||
+      mi == null ||
+      s == null) {
     return null;
   }
   return DateTime(y, mo, d, h, mi, s);

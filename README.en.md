@@ -15,7 +15,7 @@
 ![GitHub last commit](https://img.shields.io/github/last-commit/weizihang129-bit/PiliPlus-max)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
-**Current version: `2.2.1.81` (versionCode 2026120781)** · upstream baseline `tag 2.2.1`
+**Current version: `2.2.1.82` (versionCode 2026120782)** · upstream baseline `tag 2.2.1`
 
 </div>
 
@@ -101,6 +101,7 @@ Five areas: blocking and filtering, dynamics notifications, ranking feeds, AI su
 - [x] Drop a project release zip anywhere on the app window (home, video page, settings, etc.) to start the update flow automatically: verify package integrity and version → extract to staging → quit, replace and relaunch; no need to open the settings page first
 - [x] Non-zip drops only show a hint and change nothing; corrupt, same-version or older packages are rejected with a reason and leave the app and user data untouched; failed replacement rolls back and stale staging folders are cleaned up automatically
 - [x] The updater child process switches its working directory to the system temp folder so the old install folder is never locked as a current directory during backup; replacement retries for up to 20 seconds
+- [x] Update packages carry an RSA-3072 signed manifest (`update_manifest.json` + `update_manifest.sig`): the app verifies it with its embedded public key, rechecks every file's SHA-256 and the exe version, and rejects missing/forged signatures, mismatched manifests or old unsigned packages (2.2.1.82)
 
 ### Mini window (native)
 
@@ -131,6 +132,7 @@ Five areas: blocking and filtering, dynamics notifications, ranking feeds, AI su
 - [x] Pinned dynamics: the dynamics page and creator pages share one ordering implementation, so both behave the same
 - [x] Timestamp-jump helper: defaults to `https://bsb.prts.cc`; a trailing `/` in the address produces `//api` and breaks it
 - [x] Launcher icon: adaptive icons on Android 13+ are pinned to a white background so Material You cannot tint it grey
+- [x] Security hardening (2.2.1.82): HTTP clients no longer skip TLS certificate checks when a proxy is enabled; WebView/Geetest accept only http/https, disable file/content access and mixed content and enable Safe Browsing; the third-party comment anti-fraud request sends only 4 login cookies, is skipped without a login session and falls back to the built-in check on failure, with a confirmation dialog before enabling; the Android document provider blocks path traversal and out-of-root symlinks; deep links use exact host matching with malformed-input protection; mini-window probing uses a generation guard against races
 
 ## Features
 
@@ -174,6 +176,8 @@ python tools/pack-win.py            # package the zip
 ```
 
 Requirements: Flutter 3.47.9, JDK 17+, Android SDK build-tools 35+, Visual Studio C++ toolchain.
+
+Packaging Windows builds requires your own RSA private key in the `PILIPLUS_UPDATE_KEY` environment variable (path to the PEM file), plus `PILIPLUS_OPENSSL` if openssl is not on PATH; the pack script refuses to build without them.
 
 `pili_release.json` is not committed, so a fresh clone lacks it; running `tools/bump-version.sh` once generates it, and builds must pass `--dart-define-from-file=pili_release.json`.
 

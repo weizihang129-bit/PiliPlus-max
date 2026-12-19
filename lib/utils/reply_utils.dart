@@ -9,6 +9,7 @@ import 'package:PiliPlus/models/common/reply/reply_sort_type.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
+import 'package:PiliPlus/utils/antifraud_cookie.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
@@ -68,29 +69,34 @@ abstract final class ReplyUtils {
     // biliSendCommAntifraud
     if (Platform.isAndroid && biliSendCommAntifraud) {
       try {
-        final cookieString = Accounts.main.cookieJar
-            .toJson()
-            .entries
-            .map((i) => '${i.key}=${i.value}')
-            .join(';');
-        PiliAndroidHelper.biliSendCommAntifraud(
-          0,
-          oid,
-          type,
-          id,
-          root,
-          parent,
-          ctime,
-          message,
-          pictures,
-          sourceId,
-          mid,
-          cookieString,
+        final cookieString = buildAntifraudCookie(
+          Accounts.main.cookieJar.toJson(),
         );
+        // 只发送必要的登录 Cookie；没有登录态时不调用第三方应用
+        if (cookieString.isNotEmpty) {
+          PiliAndroidHelper.biliSendCommAntifraud(
+            0,
+            oid,
+            type,
+            id,
+            root,
+            parent,
+            ctime,
+            message,
+            pictures,
+            sourceId,
+            mid,
+            cookieString,
+          );
+          return;
+        }
       } catch (e) {
         if (kDebugMode) debugPrint('biliSendCommAntifraud: $e');
+        if (Get.context != null) {
+          SmartDialog.showToast('未能调用「哔哩发评反诈」，已改用内置检查');
+        }
       }
-      return;
+      // 应用未安装、调用失败或无登录 Cookie：继续走下方内置检查
     }
 
     // CommAntifraud
