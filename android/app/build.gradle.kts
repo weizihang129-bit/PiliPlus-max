@@ -38,7 +38,7 @@ android {
         versionCode = flutter.versionCode
         // 本机构建的小版本号：2.2.1.01 / 2.2.1.02 ...
         // 每次改动递增一位，versionCode 同步递增，保证可覆盖安装升级
-        versionName = "2.2.1.77"
+        versionName = "2.2.1.78"
     }
 
     packagingOptions.jniLibs.useLegacyPackaging = true
