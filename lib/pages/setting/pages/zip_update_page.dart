@@ -3,10 +3,11 @@ import 'dart:io' show Platform;
 import 'package:PiliPlus/build_config.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/utils/desktop/window_controller.dart';
+import 'package:PiliPlus/utils/windows/zip_drop_router.dart';
 import 'package:PiliPlus/utils/windows/zip_update_service.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/services.dart' show MethodCall, MethodChannel;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
+import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Windows 专属：设置 → 从压缩包更新
@@ -37,8 +38,6 @@ class ZipUpdatePage extends StatefulWidget {
 }
 
 class _ZipUpdatePageState extends State<ZipUpdatePage> {
-  static const _dropChannel = MethodChannel('piliplus/drop');
-
   _UpdateStatus _status = _UpdateStatus.idle;
   String? _message;
   String? _fileName;
@@ -58,14 +57,23 @@ class _ZipUpdatePageState extends State<ZipUpdatePage> {
   void initState() {
     super.initState();
     if (Platform.isWindows) {
-      _dropChannel.setMethodCallHandler(_handleDropCall);
+      ZipDropRouter.attachPage(_handleDropFiles);
+      // 全局任意位置拖入时：由路由器带 zip 路径跳到本页并自动开始
+      final args = Get.arguments;
+      if (args is String && args.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _status == _UpdateStatus.idle) {
+            _startUpdate(args);
+          }
+        });
+      }
     }
   }
 
   @override
   void dispose() {
     if (Platform.isWindows) {
-      _dropChannel.setMethodCallHandler(null);
+      ZipDropRouter.detachPage(_handleDropFiles);
     }
     if (_status == _UpdateStatus.verifying ||
         _status == _UpdateStatus.extracting) {
@@ -76,12 +84,8 @@ class _ZipUpdatePageState extends State<ZipUpdatePage> {
     super.dispose();
   }
 
-  Future<void> _handleDropCall(MethodCall call) async {
-    if (call.method != 'onDropFiles') return;
-    final args = call.arguments;
-    if (!mounted || args is! List || args.isEmpty) return;
-    final paths = args.whereType<String>().toList();
-    if (paths.isEmpty) return;
+  Future<void> _handleDropFiles(List<String> paths) async {
+    if (!mounted || paths.isEmpty) return;
     final zip = paths.firstWhere(
       (e) => e.toLowerCase().endsWith('.zip'),
       orElse: () => '',
@@ -341,7 +345,7 @@ class _ZipUpdatePageState extends State<ZipUpdatePage> {
         : '把 Windows 发布压缩包拖到这里';
     final subtitle = busy
         ? '${_fileName ?? ''}\n请保持程序运行，不要关闭窗口'
-        : '支持 PiliPlus_max_<版本>_Windows_x64.zip · 也可点击下方按钮选择';
+        : '支持 PiliPlus_max_<版本>_Windows_x64.zip · 也可直接把 zip 拖到软件窗口任意位置，或点击下方按钮选择';
     return GestureDetector(
       onTap: busy ? null : _pickFile,
       child: AnimatedContainer(
@@ -605,6 +609,7 @@ class _ZipUpdatePageState extends State<ZipUpdatePage> {
 
   Widget _buildNotes(ColorScheme colorScheme) {
     const notes = [
+      '直接拖到软件窗口任意位置即可自动进入并开始更新，无需先打开本页',
       '只接受本项目 Windows 发布包（PiliPlus_max_<版本>_Windows_x64.zip），包内版本必须高于当前版本',
       '同版本、低版本、损坏包、无关压缩包都会被拒绝，现有程序与文件不受影响',
       '应用更新时程序会自动退出并重启；替换失败会自动恢复旧版本',

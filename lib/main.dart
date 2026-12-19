@@ -38,6 +38,7 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/theme_skin_utils.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
+import 'package:PiliPlus/utils/windows/zip_drop_router.dart';
 import 'package:PiliPlus/utils/windows/zip_update_service.dart';
 import 'package:catcher_2/catcher_2.dart';
 import 'package:collection/collection.dart';
@@ -119,6 +120,10 @@ Future<void> _initAppPath() async {
 void main() async {
   ScaledWidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
+  if (Platform.isWindows) {
+    // 窗口任意位置拖入发布 zip 即可自动开始更新
+    ZipDropRouter.init();
+  }
   await _initAppPath();
   try {
     await GStorage.init();

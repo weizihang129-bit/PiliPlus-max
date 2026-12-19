@@ -15,7 +15,7 @@
 ![GitHub last commit](https://img.shields.io/github/last-commit/weizihang129-bit/PiliPlus-max)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
-**Current version: `2.2.1.76` (versionCode 2026120776)** · upstream baseline `tag 2.2.1`
+**Current version: `2.2.1.77` (versionCode 2026120777)** · upstream baseline `tag 2.2.1`
 
 </div>
 
@@ -95,6 +95,11 @@ Five areas: blocking and filtering, dynamics notifications, ranking feeds, AI su
 ### Windows desktop split layout
 
 - [x] The video detail page on Windows always uses the upstream desktop split layout: player plus intro, follow and action bar on the left (with the hand-drawn double-coin icon), and Related / Comments / AI summary / Playlist on the right; tapping any video card opens it inside the window instead of the old portrait layout that let the video fill the whole window
+
+### Windows zip update
+
+- [x] Drop a project release zip anywhere on the app window (home, video page, settings, etc.) to start the update flow automatically: verify package integrity and version → extract to staging → quit, replace and relaunch; no need to open the settings page first
+- [x] Non-zip drops only show a hint and change nothing; corrupt, same-version or older packages are rejected with a reason and leave the app and user data untouched; failed replacement rolls back and stale staging folders are cleaned up automatically
 
 ### Mini window (native)
 

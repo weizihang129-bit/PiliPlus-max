@@ -392,10 +392,14 @@ abstract final class ZipUpdateService {
       logFile.path,
     ];
     try {
+      // 不能用 ProcessStartMode.detached：Windows 上 detached 启动 PowerShell
+      // 时进程会立刻退出、-File 脚本完全不执行（脚本不写 update.log / 不替换
+      // 目录，应用退出后重启仍是旧版）。normal 模式启动后不等待其退出，
+      // 本进程随即被 onClose/exitApp 结束，子进程会继续完成替换并拉起新版本。
       await Process.start(
         psExe,
         args,
-        mode: ProcessStartMode.detached,
+        mode: ProcessStartMode.normal,
         runInShell: false,
       );
     } catch (e) {
@@ -469,13 +473,13 @@ abstract final class ZipUpdateService {
     } catch (_) {}
   }
 
-  /// 清理残留：过期更新脚本/日志、超过 1 天的临时解压目录与旧备份目录
+  /// 清理残留：过期更新脚本/日志、超过 30 分钟的临时解压目录与旧备份目录
   static Future<void> cleanupStale() async {
     try {
       final now = DateTime.now();
       final dir = _updaterTempDir;
       if (dir.existsSync()) {
-        final cutoff = now.subtract(const Duration(days: 3));
+        final cutoff = now.subtract(const Duration(days: 1));
         for (final e in dir.listSync(followLinks: false)) {
           try {
             final base = p.basename(e.path);
@@ -497,13 +501,14 @@ abstract final class ZipUpdateService {
       if (!parent.existsSync()) return;
       final installExists = Directory(installDir).existsSync();
       final cutoff = now.subtract(const Duration(days: 1));
+      final stageCutoff = now.subtract(const Duration(minutes: 30));
       final bakReg = RegExp(r'\.pili_(?:bak|failed)_(\d{8})_(\d{6})$');
       for (final e in parent.listSync(followLinks: false)) {
         final name = p.basename(e.path);
         if (_samePath(e.path, installDir)) continue;
         try {
           if (name.startsWith('.piliplus_update_')) {
-            if (e.statSync().modified.isBefore(cutoff)) {
+            if (e.statSync().modified.isBefore(stageCutoff)) {
               e.deleteSync(recursive: true);
             }
             continue;

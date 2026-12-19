@@ -303,7 +303,8 @@ List<SettingsModel> get extraSettings => [
   if (Platform.isWindows)
     NormalModel(
       title: '从压缩包更新',
-      getSubtitle: () => '离线更新：拖入 Windows 发布 zip（当前 v${BuildConfig.versionName}）',
+      getSubtitle: () =>
+          '离线更新：拖入发布 zip，或直接拖到主窗口任意位置（当前 v${BuildConfig.versionName}）',
       leading: const Icon(Icons.folder_zip_outlined),
       onTap: (context, setState) => Get.toNamed('/zipUpdate'),
     ),
