@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -73,8 +74,10 @@ class _DynamicsTabPageState extends State<DynamicsTabPage>
     );
   }
 
-  /// UP 栏固定单列视频卡（不论是否已选中 UP 主）
-  bool get _forceSingleColumn => widget.dynamicsType == .up;
+  /// UP 栏在移动端固定单列视频卡（不论是否已选中 UP 主，2.2.1.10/11）；
+  /// Windows 桌面端与「投稿」标签一致，走瀑布流多列视频卡（2.2.1.83）。
+  bool get _forceSingleColumn =>
+      widget.dynamicsType == .up && !Platform.isWindows;
 
   Widget _buildBody(LoadingState<List<DynamicItemModel>?> loadingState) {
     final skin = ThemeSkinUtils.current;
