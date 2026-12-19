@@ -61,6 +61,17 @@ function Remove-StageRoot {
   } catch { }
 }
 
+# 更新器进程的当前目录不能留在安装目录内：Windows 不允许重命名仍被任意进程作为
+# 当前工作目录的文件夹（会报「正在使用中」）。这里先切到系统临时目录，双保险。
+try {
+  $workDir = [System.IO.Path]::GetTempPath()
+  [Environment]::CurrentDirectory = $workDir
+  Set-Location -LiteralPath $workDir
+  Write-Log ('workdir: ' + [Environment]::CurrentDirectory)
+} catch {
+  Write-Log ('workdir switch failed: ' + $_.Exception.Message.Trim())
+}
+
 Write-Log ('start: parentPid={0} install={1} stage={2} from={3} to={4}' -f $ParentPid, $InstallDir, $StageNewDir, $FromVersion, $ToVersion)
 
 # 1. 等待旧进程退出（最多 60 秒）
@@ -109,9 +120,9 @@ try {
       break
     } catch {
       $try++
-      if ($try -ge 12) {
+      if ($try -ge 40) {
         $msg = $_.Exception.Message.Trim()
-        Write-Log ('backup rename failed: ' + $msg)
+        Write-Log ('backup rename failed after 20s: ' + $msg)
         Write-Result 'failed' 'backup' ('无法挪动当前程序目录（可能有其它 PiliPlus max 窗口仍在运行，或没有写入权限）：' + $msg)
         Remove-StageRoot
         exit 0

@@ -399,6 +399,7 @@ abstract final class ZipUpdateService {
       await Process.start(
         psExe,
         args,
+        workingDirectory: tempDir.path,
         mode: ProcessStartMode.normal,
         runInShell: false,
       );
