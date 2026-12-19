@@ -7,6 +7,7 @@ import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 import 'package:window_manager/window_manager.dart';
 
@@ -20,6 +21,15 @@ class WindowController {
   nativeapi.Window? get window => _window;
 
   double? _opacity;
+
+  /// 最大化状态（自绘标题栏据此切换「最大化 / 还原」图标）。
+  final ValueNotifier<bool> isMaximizedListenable = ValueNotifier(false);
+
+  /// 自绘标题栏是否临时隐藏（窗口全屏 / 桌面画中画时隐藏，退出后恢复）。
+  final ValueNotifier<bool> titleBarSuppressed = ValueNotifier(false);
+
+  bool _pipActive = false;
+  bool _fullscreenActive = false;
 
   final _setting = GStorage.setting;
   bool _isMaximized = false;
@@ -43,6 +53,9 @@ class WindowController {
     _window = window;
     _windowId = window.addListener(_windowListener);
     _isMaximized = window.isMaximized;
+    isMaximizedListenable.value = _isMaximized;
+    _fullscreenActive = window.isFullScreen;
+    _syncTitleBarSuppressed();
   }
 
   void _windowListener(WindowEvent event) {
@@ -57,11 +70,13 @@ class WindowController {
         break;
       case WindowMaximizedEvent():
         windowMaximizedPref = _isMaximized = true;
+        isMaximizedListenable.value = true;
         break;
       case WindowRestoredEvent():
         if (_isMaximized) {
           windowMaximizedPref = _isMaximized = false;
         }
+        isMaximizedListenable.value = false;
         break;
       case WindowMovedEvent():
         _moveTimer?.cancel();
@@ -76,8 +91,12 @@ class WindowController {
       case WindowClosedEvent():
         break;
       case WindowEnteredFullScreenEvent():
+        _fullscreenActive = true;
+        _syncTitleBarSuppressed();
         break;
       case WindowExitedFullScreenEvent():
+        _fullscreenActive = false;
+        _syncTitleBarSuppressed();
         break;
       case WindowCloseRequestedEvent():
         event.request.cancel();
@@ -119,6 +138,16 @@ class WindowController {
       SettingBoxKey.windowSize: [bounds.width, bounds.height],
       SettingBoxKey.windowPosition: [bounds.x, bounds.y],
     });
+  }
+
+  /// 桌面画中画开关（Windows 自绘标题栏在画中画时隐藏）。
+  void setPipActive(bool active) {
+    _pipActive = active;
+    _syncTitleBarSuppressed();
+  }
+
+  void _syncTitleBarSuppressed() {
+    titleBarSuppressed.value = _pipActive || _fullscreenActive;
   }
 
   void _playIfNeeded() {

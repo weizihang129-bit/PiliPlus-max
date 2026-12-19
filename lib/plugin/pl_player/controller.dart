@@ -278,7 +278,12 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     if (window == null) return;
 
     isDesktopPip = false;
-    if (showWindowTitleBar) window.titleBarStyle = .normal;
+    if (Platform.isWindows) {
+      // Windows 使用自绘标题栏：画中画退出后恢复显示（原生标题栏始终隐藏）。
+      WindowController.instance.setPipActive(false);
+    } else if (showWindowTitleBar) {
+      window.titleBarStyle = .normal;
+    }
     window
       ..minimumSize = DeviceUtils.desktopMinSize
       ..bounds = _lastWindowBounds
@@ -296,7 +301,12 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
     _lastWindowBounds = window.bounds;
 
-    if (showWindowTitleBar) window.titleBarStyle = .hidden;
+    if (Platform.isWindows) {
+      // Windows 使用自绘标题栏：画中画时隐藏（原生标题栏始终隐藏）。
+      WindowController.instance.setPipActive(true);
+    } else if (showWindowTitleBar) {
+      window.titleBarStyle = .hidden;
+    }
 
     const shortSide = 280.0;
     const minShortSide = 160.0;

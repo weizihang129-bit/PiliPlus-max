@@ -5,6 +5,7 @@ import 'package:PiliPlus/build_config.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/widgets/back_detector.dart';
 import 'package:PiliPlus/common/widgets/custom_toast.dart';
+import 'package:PiliPlus/common/widgets/desktop/windows_title_bar.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
 import 'package:PiliPlus/common/widgets/scale_app.dart';
 import 'package:PiliPlus/common/widgets/scroll_behavior.dart';
@@ -239,10 +240,13 @@ void main() async {
       final showTitleBar = Pref.showWindowTitleBar;
       // macOS 隐藏标题栏时改用 contentUnderTitleBar，保持窗口可拖动
       final useContentUnderTitleBar = Platform.isMacOS && !showTitleBar;
+      // Windows：原生标题栏一律隐藏，由自绘 WindowsTitleBar 接管（见标题栏宿主）；
+      // 关闭「显示窗口标题栏」时即完全无标题栏。
+      final isWindows = Platform.isWindows;
       window
-        ..titleBarStyle = useContentUnderTitleBar || showTitleBar
-            ? .normal
-            : .hidden
+        ..titleBarStyle = isWindows
+            ? .hidden
+            : (useContentUnderTitleBar || showTitleBar ? .normal : .hidden)
         ..isWindowControlButtonsVisible = true
         ..bounds = calcWindowBounds()
         ..minimumSize = DeviceUtils.desktopMinSize
@@ -369,6 +373,7 @@ class MyApp extends StatelessWidget {
       navigatorObservers: [
         routeObserver,
         FlutterSmartDialog.observer,
+        if (Platform.isWindows) titleBarRouteObserver,
       ],
       scrollBehavior: PlatformUtils.isDesktop
           ? const CustomScrollBehavior()
@@ -412,10 +417,18 @@ class MyApp extends StatelessWidget {
       ),
     );
     if (PlatformUtils.isDesktop) {
-      return BackDetector(
+      Widget result = BackDetector(
         onBack: _onBack,
         child: content,
       );
+      if (Platform.isWindows && Pref.showWindowTitleBar) {
+        // Windows 自绘标题栏：挂在应用根内容上方（位于 UI 缩放之外，不随缩放变形）。
+        result = WindowsTitleBarHost(
+          onBack: _onBack,
+          child: result,
+        );
+      }
+      return result;
     }
     return content;
   }
