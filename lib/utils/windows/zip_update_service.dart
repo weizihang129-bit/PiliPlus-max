@@ -870,10 +870,15 @@ Future<Map<String, Object?>> _extractZip(
     for (final e in layout.files) {
       if (isCancelled()) throw const _ZipCancelledException();
       final rel = e.name.substring(prefix.length);
-      final outPath = p.canonicalize(
+      // 落盘路径不能用 p.canonicalize：package:path 在 Windows 上会把每段转小写
+      // （WindowsStyle.canonicalizePart => toLowerCase），导致含大写字母的文件
+      // （PiliPlus max.exe / AssetManifest.bin / WebView2Loader.dll 等）落盘后
+      // 与签名清单大小写不一致，解压后复核误报「清单之外的文件」。
+      // 落盘用保留大小写的 normalize；canonicalize 只用于包含校验（两边同为小写）。
+      final outPath = p.normalize(
         p.joinAll([targetDir.path, ...rel.split('/')]),
       );
-      if (!p.isWithin(targetCanon, outPath)) {
+      if (!p.isWithin(targetCanon, p.canonicalize(outPath))) {
         throw ZipUpdateException('压缩包内包含非法路径：${e.name}');
       }
       final parentDir = Directory(p.dirname(outPath));
