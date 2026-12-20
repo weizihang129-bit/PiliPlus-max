@@ -1,18 +1,20 @@
 import 'package:PiliPlus/models/theme_skin.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 主题装扮设置页顶部的「当前装扮效果」展示区（2.2.1.73）。
+/// 主题装扮设置页顶部的「当前装扮效果」展示区（2.2.1.73；2.2.1.87 双形态条可点击预览）。
 ///
 /// 独立组件，位于选择页卡片网格上方：主预览为大尺寸当前形态效果图
 /// （`preview_light.jpg` / `preview_dark.jpg`，480×513），下方「浅色形态 / 深色形态」
-/// 双形态条同时展示两种形态并高亮当前生效的一态；未套用主题装扮（[light] 与
-/// [dark] 均为 null）时显示默认外观占位态。全部颜色取自当前 `colorScheme` token。
+/// 双形态条同时展示两种形态并高亮当前查看的一态；点击另一形态胶囊可把主预览
+/// 切换为该形态预览（再点真实生效项或换皮肤 / 切深浅即复位，仅影响展示、
+/// 不改真实主题模式与皮肤设置）；未套用主题装扮（[light] 与 [dark] 均为 null）
+/// 时显示默认外观占位态。全部颜色取自当前 `colorScheme` token。
 ///
 /// [wide] 为 true 时切换为 Windows 桌面宽版横排：左 hero 固定 320×342，
 /// 右栏 640×342 纵向居中（标题行 / 名称行 / [description] 说明 / 双形态条）；
 /// 窄版走原竖排布局，代码路径不变。由页面按 `Platform.isWindows &&
 /// 逻辑宽 ≥ 720` 传入。
-class ThemeSkinShowcase extends StatelessWidget {
+class ThemeSkinShowcase extends StatefulWidget {
   const ThemeSkinShowcase({
     super.key,
     required this.light,
@@ -42,15 +44,57 @@ class ThemeSkinShowcase extends StatelessWidget {
   final String? description;
 
   @override
+  State<ThemeSkinShowcase> createState() => _ThemeSkinShowcaseState();
+}
+
+class _ThemeSkinShowcaseState extends State<ThemeSkinShowcase> {
+  /// 双形态条的预览选择：null = 跟随当前主题模式（默认）；
+  /// 非 null = 正在预览另一形态（仅影响展示，不改真实主题模式 / 皮肤设置）。
+  Brightness? _preview;
+
+  Brightness get _currentBrightness =>
+      widget.isDarkNow ? Brightness.dark : Brightness.light;
+
+  Brightness get _viewBrightness => _preview ?? _currentBrightness;
+
+  void _onTapForm(Brightness form) {
+    setState(() {
+      // 点真实生效形态 → 退出预览回到跟随模式；点另一形态 → 预览该形态
+      _preview = form == _currentBrightness ? null : form;
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant ThemeSkinShowcase oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.light != widget.light ||
+        oldWidget.dark != widget.dark ||
+        oldWidget.isDarkNow != widget.isDarkNow) {
+      // 更换皮肤或当前深浅变化后回到「跟随当前模式」
+      _preview = null;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final skin = isDarkNow ? dark : light;
-    final hasSkin = light != null || dark != null;
-    final lightPreview = light?.preview ?? dark?.preview;
-    final darkPreview = dark?.preview ?? light?.preview;
-    final modePill = '${isDarkNow ? '深色模式' : '浅色模式'}'
-        '${rotating ? ' · 每日轮换' : ''}';
-    if (wide) {
+    final isDarkNow = widget.isDarkNow;
+    final skin = isDarkNow ? widget.dark : widget.light;
+    final hasSkin = widget.light != null || widget.dark != null;
+    final lightPreview = widget.light?.preview ?? widget.dark?.preview;
+    final darkPreview = widget.dark?.preview ?? widget.light?.preview;
+    final viewDark = _viewBrightness == Brightness.dark;
+    final previewing = _preview != null;
+    final heroPreview = hasSkin
+        ? (viewDark ? darkPreview : lightPreview)
+        : null;
+    final badgeText = previewing
+        ? (viewDark ? '深色预览' : '浅色预览')
+        : (isDarkNow ? '深色生效' : '浅色生效');
+    final modePill =
+        '${isDarkNow ? '深色模式' : '浅色模式'}'
+        '${widget.rotating ? ' · 每日轮换' : ''}';
+    if (widget.wide) {
       return _buildWide(
         context,
         colorScheme,
@@ -59,6 +103,8 @@ class ThemeSkinShowcase extends StatelessWidget {
         lightPreview,
         darkPreview,
         modePill,
+        heroPreview,
+        badgeText,
       );
     }
 
@@ -172,11 +218,7 @@ class ThemeSkinShowcase extends StatelessWidget {
           AspectRatio(
             aspectRatio: 480 / 513,
             child: hasSkin
-                ? _buildHero(
-                    context,
-                    colorScheme,
-                    isDarkNow ? darkPreview : lightPreview,
-                  )
+                ? _buildHero(context, colorScheme, heroPreview, badgeText)
                 : _buildDefaultHero(colorScheme),
           ),
           const SizedBox(height: 10),
@@ -184,31 +226,46 @@ class ThemeSkinShowcase extends StatelessWidget {
           SizedBox(
             height: 52,
             child: hasSkin
-                ? Row(
-                    children: [
-                      Expanded(
-                        child: _FormChip(
-                          active: !isDarkNow,
-                          label: '浅色形态',
-                          sub: isDarkNow ? '浅色模式下生效' : '当前生效',
-                          thumb: lightPreview,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _FormChip(
-                          active: isDarkNow,
-                          label: '深色形态',
-                          sub: isDarkNow ? '当前生效' : '深色模式下生效',
-                          thumb: darkPreview,
-                        ),
-                      ),
-                    ],
-                  )
+                ? _buildFormChips(lightPreview, darkPreview)
                 : _buildDefaultHint(colorScheme),
           ),
         ],
       ),
+    );
+  }
+
+  /// 双形态条：点击胶囊切换主预览形态（点真实生效项退出预览）。
+  Widget _buildFormChips(String? lightPreview, String? darkPreview) {
+    final current = _currentBrightness;
+    final view = _viewBrightness;
+    Widget chip(Brightness form, String label, String? thumb) {
+      final isCurrent = form == current;
+      final isViewing = form == view;
+      final String sub;
+      if (isViewing) {
+        sub = isCurrent ? '当前生效' : '预览中';
+      } else if (isCurrent) {
+        sub = '当前生效';
+      } else {
+        sub = form == Brightness.dark ? '深色模式下生效' : '浅色模式下生效';
+      }
+      return Expanded(
+        child: _FormChip(
+          active: isViewing,
+          label: label,
+          sub: sub,
+          thumb: thumb,
+          onTap: () => _onTapForm(form),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        chip(Brightness.light, '浅色形态', lightPreview),
+        const SizedBox(width: 10),
+        chip(Brightness.dark, '深色形态', darkPreview),
+      ],
     );
   }
 
@@ -225,9 +282,11 @@ class ThemeSkinShowcase extends StatelessWidget {
     String? lightPreview,
     String? darkPreview,
     String modePill,
+    String? heroPreview,
+    String badgeText,
   ) {
     final liveSkin = hasSkin ? skin : null;
-    final desc = description;
+    final desc = widget.description;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -253,11 +312,7 @@ class ThemeSkinShowcase extends StatelessWidget {
             width: 320,
             height: 342,
             child: hasSkin
-                ? _buildHero(
-                    context,
-                    colorScheme,
-                    isDarkNow ? darkPreview : lightPreview,
-                  )
+                ? _buildHero(context, colorScheme, heroPreview, badgeText)
                 : _buildDefaultHero(colorScheme),
           ),
           const SizedBox(width: 16),
@@ -374,27 +429,7 @@ class ThemeSkinShowcase extends StatelessWidget {
                   SizedBox(
                     height: 52,
                     child: hasSkin
-                        ? Row(
-                            children: [
-                              Expanded(
-                                child: _FormChip(
-                                  active: !isDarkNow,
-                                  label: '浅色形态',
-                                  sub: isDarkNow ? '浅色模式下生效' : '当前生效',
-                                  thumb: lightPreview,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: _FormChip(
-                                  active: isDarkNow,
-                                  label: '深色形态',
-                                  sub: isDarkNow ? '当前生效' : '深色模式下生效',
-                                  thumb: darkPreview,
-                                ),
-                              ),
-                            ],
-                          )
+                        ? _buildFormChips(lightPreview, darkPreview)
                         : _buildDefaultHint(colorScheme),
                   ),
                 ],
@@ -410,6 +445,7 @@ class ThemeSkinShowcase extends StatelessWidget {
     BuildContext context,
     ColorScheme colorScheme,
     String? preview,
+    String badgeText,
   ) {
     final borderColor = colorScheme.outlineVariant.withValues(alpha: 0.45);
     return ClipRRect(
@@ -417,23 +453,37 @@ class ThemeSkinShowcase extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (preview != null)
-            Image.asset(
-              preview,
-              fit: BoxFit.cover,
-              filterQuality: FilterQuality.medium,
-              gaplessPlayback: true,
-              errorBuilder: (_, _, _) => ColoredBox(
-                color: colorScheme.surfaceContainerHigh,
-                child: Icon(
-                  Icons.image_not_supported_outlined,
-                  size: 32,
-                  color: colorScheme.outline,
-                ),
-              ),
-            )
-          else
-            ColoredBox(color: colorScheme.surfaceContainerHigh),
+          // 形态切换时淡入淡出，避免硬切
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            switchInCurve: Curves.easeOut,
+            switchOutCurve: Curves.easeIn,
+            layoutBuilder: (currentChild, previousChildren) => Stack(
+              fit: StackFit.expand,
+              children: [...previousChildren, ?currentChild],
+            ),
+            child: preview != null
+                ? Image.asset(
+                    preview,
+                    key: ValueKey(preview),
+                    fit: BoxFit.cover,
+                    filterQuality: FilterQuality.medium,
+                    gaplessPlayback: true,
+                    errorBuilder: (_, _, _) => ColoredBox(
+                      key: const ValueKey('showcase-preview-error'),
+                      color: colorScheme.surfaceContainerHigh,
+                      child: Icon(
+                        Icons.image_not_supported_outlined,
+                        size: 32,
+                        color: colorScheme.outline,
+                      ),
+                    ),
+                  )
+                : ColoredBox(
+                    key: const ValueKey('showcase-preview-empty'),
+                    color: colorScheme.surfaceContainerHigh,
+                  ),
+          ),
           IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -452,7 +502,7 @@ class ThemeSkinShowcase extends StatelessWidget {
                 borderRadius: BorderRadius.circular(9),
               ),
               child: Text(
-                isDarkNow ? '深色生效' : '浅色生效',
+                badgeText,
                 style: TextStyle(
                   fontSize: 11,
                   height: 14 / 11,
@@ -473,7 +523,11 @@ class ThemeSkinShowcase extends StatelessWidget {
               ),
               child: const Text(
                 '浅 · 深 双形态',
-                style: TextStyle(fontSize: 10, height: 1.2, color: Colors.white),
+                style: TextStyle(
+                  fontSize: 10,
+                  height: 1.2,
+                  color: Colors.white,
+                ),
               ),
             ),
           ),
@@ -566,90 +620,144 @@ class ThemeSkinShowcase extends StatelessWidget {
   }
 }
 
-class _FormChip extends StatelessWidget {
+/// 双形态条胶囊：可点击切换主预览形态；悬停 / 按下沿用 2.2.1.86 卡片的交互色值。
+class _FormChip extends StatefulWidget {
   const _FormChip({
     required this.active,
     required this.label,
     required this.sub,
     required this.thumb,
+    required this.onTap,
   });
 
   final bool active;
   final String label;
   final String sub;
   final String? thumb;
+  final VoidCallback onTap;
+
+  @override
+  State<_FormChip> createState() => _FormChipState();
+}
+
+class _FormChipState extends State<_FormChip> {
+  bool _hovered = false;
+  bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final active = widget.active;
     final fg = active ? colorScheme.onPrimaryContainer : colorScheme.onSurface;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        color: active
-            ? colorScheme.primaryContainer
-            : colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: active
-              ? colorScheme.primary
-              : colorScheme.outlineVariant.withValues(alpha: 0.45),
-          width: active ? 2 : 1,
-        ),
-      ),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: SizedBox(
-              width: 36,
-              height: 39,
-              child: thumb != null
-                  ? Image.asset(
-                      thumb!,
-                      fit: BoxFit.cover,
-                      filterQuality: FilterQuality.medium,
-                      gaplessPlayback: true,
-                      errorBuilder: (_, _, _) => ColoredBox(
-                        color: colorScheme.surfaceContainerHigh,
+    final Color borderColor;
+    final double borderWidth;
+    if (active) {
+      borderColor = colorScheme.primary;
+      borderWidth = 2;
+    } else if (_hovered || _pressed) {
+      borderColor = colorScheme.primary.withValues(alpha: 0.55);
+      borderWidth = 1;
+    } else {
+      borderColor = colorScheme.outlineVariant.withValues(alpha: 0.45);
+      borderWidth = 1;
+    }
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) {
+        if (!_hovered) setState(() => _hovered = true);
+      },
+      onExit: (_) {
+        if (_hovered || _pressed) {
+          setState(() {
+            _hovered = false;
+            _pressed = false;
+          });
+        }
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) {
+          if (!_pressed) setState(() => _pressed = true);
+        },
+        onTapCancel: () {
+          if (_pressed) setState(() => _pressed = false);
+        },
+        onTapUp: (_) {
+          if (_pressed) setState(() => _pressed = false);
+        },
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          curve: Curves.easeOut,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          foregroundDecoration: _pressed
+              ? BoxDecoration(
+                  color: colorScheme.onSurface.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                )
+              : null,
+          decoration: BoxDecoration(
+            color: active
+                ? colorScheme.primaryContainer
+                : colorScheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: borderColor, width: borderWidth),
+          ),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: SizedBox(
+                  width: 36,
+                  height: 39,
+                  child: widget.thumb != null
+                      ? Image.asset(
+                          widget.thumb!,
+                          fit: BoxFit.cover,
+                          filterQuality: FilterQuality.medium,
+                          gaplessPlayback: true,
+                          errorBuilder: (_, _, _) => ColoredBox(
+                            color: colorScheme.surfaceContainerHigh,
+                          ),
+                        )
+                      : ColoredBox(color: colorScheme.surfaceContainerHigh),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.25,
+                        fontWeight: FontWeight.w600,
+                        color: fg,
                       ),
-                    )
-                  : ColoredBox(color: colorScheme.surfaceContainerHigh),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.25,
-                    fontWeight: FontWeight.w600,
-                    color: fg,
-                  ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      widget.sub,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        height: 1.25,
+                        fontWeight: active ? FontWeight.w700 : FontWeight.w400,
+                        color: active ? fg : colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  sub,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 10,
-                    height: 1.25,
-                    fontWeight: active ? FontWeight.w700 : FontWeight.w400,
-                    color: active ? fg : colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
