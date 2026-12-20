@@ -36,19 +36,33 @@ abstract final class ThemeSkinDeco {
     stops: const [0.0, 0.42, 1.0],
   );
 
-  /// 景物端横向渐隐渐变（不透明端 → 透明端，stops 1.0/0.96/0.60/0）。
-  static LinearGradient _sideFade(Color surface, {required bool opaqueLeft}) =>
-      LinearGradient(
-        begin: opaqueLeft ? Alignment.centerLeft : Alignment.centerRight,
-        end: opaqueLeft ? Alignment.centerRight : Alignment.centerLeft,
-        colors: [
-          surface,
-          surface.withValues(alpha: 0.96),
-          surface.withValues(alpha: 0.60),
-          surface.withValues(alpha: 0),
-        ],
-        stops: const [0.0, 0.12, 0.34, 1.0],
-      );
+  /// 景物端横向渐隐渐变（不透明端 → 透明端，剖线为 1.0 / 0.96 / 0.60 / 0）。
+  ///
+  /// [fadeExtent] 是实际渐隐段长度，[bleed] 是不透明端在渐隐段之外额外延伸的
+  /// 纯 `surface` 实色长度（同单位）。2.2.1.89：渐隐层改成在父坐标里绘制后，
+  /// 不透明端可越过图像外缘，整列盖住图像边缘的抗锯齿半像素（消除 1px 竖线）。
+  static LinearGradient _sideFade(
+    Color surface, {
+    required bool opaqueLeft,
+    required double fadeExtent,
+    double bleed = 0,
+  }) {
+    final total = fadeExtent + bleed;
+    final b = total > 0 ? (bleed / total).clamp(0.0, 1.0) : 0.0;
+    final span = total > 0 ? (fadeExtent / total) : 0.0;
+    return LinearGradient(
+      begin: opaqueLeft ? Alignment.centerLeft : Alignment.centerRight,
+      end: opaqueLeft ? Alignment.centerRight : Alignment.centerLeft,
+      colors: [
+        surface,
+        surface,
+        surface.withValues(alpha: 0.96),
+        surface.withValues(alpha: 0.60),
+        surface.withValues(alpha: 0),
+      ],
+      stops: [0.0, b, b + 0.12 * span, b + 0.34 * span, 1.0],
+    );
+  }
 }
 
 /// 是否展示 Windows 宽屏留白装饰。
@@ -188,6 +202,11 @@ class ThemeSkinRailArt extends StatelessWidget {
 /// S2 内容区融合页脚插画（底层、无卡片；高 = 该页原生底部留白 100/150dp）。
 ///
 /// 由 [MainApp] 铺在 `body` 底层（页面内容之下）；[height] 传当前页底部留白高度。
+///
+/// 2.2.1.89：图像与渐隐层改为在**同一个父坐标 Stack** 里绘制，且渐隐层的不透明端
+/// 越过图像外缘（`_fadeBleed` / 延伸到父左缘）：图像高×1242/329 的盒宽落在小数
+/// 物理像素上时，图像外缘的抗锯齿半像素会从旧版「盒内叠加层」下透出一列 1px
+/// 竖线（景物端深色处明显），外延后整列被不透明 `surface` 盖住。
 class ThemeSkinFooterArt extends StatelessWidget {
   const ThemeSkinFooterArt({
     super.key,
@@ -203,6 +222,9 @@ class ThemeSkinFooterArt extends StatelessWidget {
   /// 皮肤 `tail_bg` 原始宽高比（1242×329）。
   static const double _aspect = 1242 / 329;
 
+  /// 渐隐层不透明端越过图像外缘的最小外延（dp），盖住抗锯齿半像素。
+  static const double _fadeBleed = 2;
+
   @override
   Widget build(BuildContext context) {
     final surface = Theme.of(context).colorScheme.surface;
@@ -212,54 +234,82 @@ class ThemeSkinFooterArt extends StatelessWidget {
     return SizedBox(
       width: double.infinity,
       height: height,
-      child: Align(
-        alignment: tune.anchorLeft
-            ? Alignment.bottomLeft
-            : Alignment.bottomRight,
-        child: SizedBox(
-          width: width,
-          height: height,
-          child: Stack(
-            fit: StackFit.expand,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final avail = constraints.hasBoundedWidth
+              ? constraints.maxWidth
+              : width;
+          // 窄窗（内容区宽 < 图宽）等比缩小，保持整幅构图与渐隐比例
+          final dispW = avail < width ? avail : width;
+          final dispH = dispW / _aspect;
+          final imgLeft = tune.anchorLeft ? 0.0 : avail - dispW;
+          final fadeExtent = dispW * tune.fadeWidth;
+          // 横向渐隐层（父坐标）：不透明端在图像外缘之外留出实色外延
+          double? fadeLeft;
+          double fadeW = 0;
+          double bleed = 0;
+          if (fadeExtent > 0) {
+            if (tune.anchorLeft) {
+              // 图像贴左、景物端在右：渐隐层占图像右端，向右越过图像右缘
+              bleed = (avail - dispW).clamp(0.0, _fadeBleed);
+              fadeLeft = dispW - fadeExtent;
+              fadeW = fadeExtent + bleed;
+            } else {
+              // 图像贴右、景物端在左：渐隐层自父左缘起（外延 = 图像左侧空白）
+              bleed = imgLeft > 0 ? imgLeft : 0.0;
+              fadeLeft = 0;
+              fadeW = fadeExtent + bleed;
+            }
+          }
+          return Stack(
+            clipBehavior: Clip.hardEdge,
             children: [
-              Image.asset(
-                skin.tailBg,
-                fit: BoxFit.contain,
-                filterQuality: FilterQuality.medium,
-                gaplessPlayback: true,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
-              ),
-              if (tune.fadeWidth > 0)
-                Positioned(
-                  left: tune.anchorLeft ? null : 0,
-                  right: tune.anchorLeft ? 0 : null,
-                  top: 0,
-                  bottom: 0,
-                  width: width * tune.fadeWidth,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: ThemeSkinDeco._sideFade(
-                        surface,
-                        opaqueLeft: !tune.anchorLeft,
-                      ),
-                    ),
-                  ),
+              Positioned(
+                left: tune.anchorLeft ? 0 : null,
+                right: tune.anchorLeft ? null : 0,
+                bottom: 0,
+                width: dispW,
+                height: dispH,
+                child: Image.asset(
+                  skin.tailBg,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.medium,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
                 ),
+              ),
               if (tune.topFade > 0)
                 Positioned(
-                  left: 0,
-                  right: 0,
+                  left: imgLeft,
                   top: 0,
-                  height: height * tune.topFade,
+                  width: dispW,
+                  height: dispH * tune.topFade,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: ThemeSkinDeco._topFade(surface),
                     ),
                   ),
                 ),
+              if (fadeW > 0)
+                Positioned(
+                  left: fadeLeft,
+                  top: 0,
+                  bottom: 0,
+                  width: fadeW,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: ThemeSkinDeco._sideFade(
+                        surface,
+                        opaqueLeft: !tune.anchorLeft,
+                        fadeExtent: fadeExtent,
+                        bleed: bleed,
+                      ),
+                    ),
+                  ),
+                ),
             ],
-          ),
-        ),
+          );
+        },
       ),
     );
   }
