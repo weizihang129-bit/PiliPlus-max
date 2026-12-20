@@ -32,6 +32,9 @@ class FlutterWindow : public Win32Window {
   void HandleTrayMethodCall(
       const flutter::MethodCall<flutter::EncodableValue>& call,
       std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
+  void HandleInstanceMethodCall(
+      const flutter::MethodCall<flutter::EncodableValue>& call,
+      std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
   void OnTrayEvent(const char* event);
 
   // The project to run.
@@ -51,6 +54,12 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<WindowsTrayIcon> tray_icon_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       tray_channel_;
+
+  // Single-instance activation channel: MethodChannel('piliplus/instance').
+  // Native -> Dart 'activate' when another copy launches and wakes this window;
+  // Dart -> Native 'activatePid' to bring a given process's window to front.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      instance_channel_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

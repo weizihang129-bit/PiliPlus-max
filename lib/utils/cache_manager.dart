@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show kDebugMode, debugPrint;
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -22,12 +23,35 @@ Future<Directory> _cacheDirectoryProvider() async {
 }
 
 abstract final class CacheManager {
-  static late final DefaultCacheManager manager;
+  static late DefaultCacheManager manager;
 
-  static Future<void> ensureInitialized() => DefaultCacheManager.init(
+  static Future<DefaultCacheManager> _initManager(
+    Future<Directory> Function() cacheDirectoryProvider,
+  ) => DefaultCacheManager.init(
     maxNrOfCacheLength: Pref.maxCacheSize.toInt(),
-    cacheDirectoryProvider: _cacheDirectoryProvider,
-  ).then((i) => manager = i);
+    cacheDirectoryProvider: cacheDirectoryProvider,
+  );
+
+  // 另一实例仍占用默认缓存目录的锁文件时，换用本进程独立的临时子目录，
+  // 避免缓存初始化异常中断启动（历史：未捕获异常产生无窗口僵尸进程）。
+  static Future<Directory> _fallbackCacheDirectoryProvider() async {
+    final base = await _cacheDirectoryProvider();
+    final dir = Directory(
+      '${base.path}_alt_${DateTime.now().microsecondsSinceEpoch}',
+    );
+    if (!dir.existsSync()) dir.createSync(recursive: true);
+    return dir;
+  }
+
+  static Future<void> ensureInitialized() async {
+    try {
+      manager = await _initManager(_cacheDirectoryProvider);
+    } catch (e) {
+      if (!PlatformUtils.isDesktop) rethrow;
+      if (kDebugMode) debugPrint('cache init fallback: $e');
+      manager = await _initManager(_fallbackCacheDirectoryProvider);
+    }
+  }
 
   // 获取缓存目录
   @pragma('vm:notify-debugger-on-exception')

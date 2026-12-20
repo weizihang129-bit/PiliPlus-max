@@ -87,6 +87,19 @@ class TrayController {
     }
   }
 
+  /// Windows 隐藏到托盘后首次弹一次气泡提示（每次运行只提示一次）。
+  bool _hideTipShown = false;
+  void showHideTip() {
+    if (!Platform.isWindows || !_windowsTrayActive || _hideTipShown) return;
+    _hideTipShown = true;
+    unawaited(
+      _windowsChannel.invokeMethod<void>('balloon', {
+        'title': Constants.appName,
+        'message': '${Constants.appName} 仍在后台运行，单击托盘图标恢复，右键可退出',
+      }).catchError((_) {}),
+    );
+  }
+
   Future<void> _onWindowsTrayCall(MethodCall call) async {
     switch (call.method) {
       case 'click':

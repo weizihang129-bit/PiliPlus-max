@@ -1,4 +1,3 @@
-import 'dart:ffi' as ffi;
 import 'dart:io';
 
 import 'package:PiliPlus/build_config.dart';
@@ -37,13 +36,12 @@ import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/theme_skin_utils.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
-import 'package:PiliPlus/utils/utils.dart';
+import 'package:PiliPlus/utils/windows/startup_recovery.dart';
 import 'package:PiliPlus/utils/windows/zip_drop_router.dart';
 import 'package:PiliPlus/utils/windows/zip_update_service.dart';
 import 'package:catcher_2/catcher_2.dart';
 import 'package:collection/collection.dart';
 import 'package:dynamic_color/dynamic_color.dart' show DynamicColorPlugin;
-import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
@@ -119,26 +117,50 @@ Future<void> _initAppPath() async {
 
 void main() async {
   ScaledWidgetsFlutterBinding.ensureInitialized();
+  try {
+    await _startApp();
+  } on StartupAborted {
+    // 用户在数据锁冲突弹窗里选择退出 / 唤醒旧窗口：不弹错误框直接结束。
+    DeviceUtils.exitApp();
+  } catch (e, s) {
+    // 启动链总兜底：任何抛出（含 runApp 之前）都写日志、弹原生错误框并真正退出，
+    // 杜绝「没窗口没托盘却占着数据锁」的僵尸进程。
+    await _onStartupFailure(e, s);
+  }
+}
+
+Future<void> _onStartupFailure(Object error, StackTrace stack) async {
+  final logPath = StartupRecovery.writeLog('fatal-startup', error, stack);
+  if (Platform.isWindows) {
+    StartupRecovery.showFatalError(error, logPath: logPath);
+  }
+  DeviceUtils.exitApp();
+}
+
+Future<void> _startApp() async {
   MediaKit.ensureInitialized();
   if (Platform.isWindows) {
     // 窗口任意位置拖入发布 zip 即可自动开始更新
     ZipDropRouter.init();
   }
   await _initAppPath();
-  try {
-    await GStorage.init();
-  } catch (e) {
-    if (kDebugMode) debugPrint('GStorage init error: $e');
-    // 复制失败也不能挡住提示框，最多等 2 秒
-    await Utils.copyText(
-      e.toString(),
-      needToast: false,
-    ).timeout(const Duration(seconds: 2), onTimeout: () {});
-    if (Platform.isWindows) {
-      // 此时 Flutter 界面未必能起来，所以改用 Win32 原生对话框
-      _showStartupError(e.toString());
+  for (var attempt = 0; ; attempt++) {
+    try {
+      await GStorage.init();
+      break;
+    } catch (e) {
+      if (!Platform.isWindows ||
+          !StartupRecovery.isLockError(e) ||
+          attempt >= 3) {
+        rethrow;
+      }
+      if (kDebugMode) debugPrint('GStorage init conflict (attempt $attempt): $e');
+      final retry = await StartupRecovery.resolveStorageConflict(
+        e,
+        attempt: attempt,
+      );
+      if (!retry) throw const StartupAborted('storage conflict');
     }
-    DeviceUtils.exitApp();
   }
   ScaledWidgetsFlutterBinding.instance.scaleFactor = Pref.uiScale;
   await Future.wait([
@@ -580,37 +602,5 @@ Future<void> _handleZipUpdateResult() async {
         );
       },
     );
-  }
-}
-
-void _showStartupError(String detail) {
-  try {
-    const hint =
-        '本地数据文件夹被另一个 PiliPlus 占用，通常是旧版本还留在后台或系统托盘里没有退出。\n\n'
-        '请先在任务栏、系统托盘里把旧版本完全退出，再重新打开本程序。';
-    final msgBox = ffi.DynamicLibrary.open('user32.dll')
-        .lookupFunction<
-          ffi.Int32 Function(
-            ffi.IntPtr,
-            ffi.Pointer<Utf16>,
-            ffi.Pointer<Utf16>,
-            ffi.Uint32,
-          ),
-          int Function(
-            int,
-            ffi.Pointer<Utf16>,
-            ffi.Pointer<Utf16>,
-            int,
-          )
-        >('MessageBoxW');
-    final text = '$hint\n\n$detail'.toNativeUtf16();
-    final title = 'PiliPlus 启动失败'.toNativeUtf16();
-    // MB_OK | MB_ICONWARNING | MB_TOPMOST
-    msgBox(0, text, title, 0x00000000 | 0x00000030 | 0x00040000);
-    calloc
-      ..free(text)
-      ..free(title);
-  } catch (_) {
-    // 提示失败也不能阻塞退出
   }
 }

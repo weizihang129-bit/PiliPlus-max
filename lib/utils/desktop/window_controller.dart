@@ -8,6 +8,7 @@ import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 import 'package:window_manager/window_manager.dart';
 
@@ -45,8 +46,20 @@ class WindowController {
   late bool pauseOnMinimize = Pref.pauseOnMinimize;
   late bool isPlaying = false;
 
+  /// 单实例激活通道：其他目录的副本启动时会唤醒本实例（由 runner 原生
+  /// 消息 `PiliPlusMax.ActivateInstance` 转发到 Dart）。
+  static const _instanceChannel = MethodChannel('piliplus/instance');
+
   void init() {
     assert(_window == null);
+
+    if (Platform.isWindows) {
+      _instanceChannel.setMethodCallHandler((call) async {
+        if (call.method == 'activate') {
+          show();
+        }
+      });
+    }
 
     final window = WindowManager.instance.getCurrent();
     if (window == null) return;
@@ -187,9 +200,12 @@ class WindowController {
     // https://github.com/leanflutter/window_manager/issues/571
     _setOpacityOnWindows(0.0);
     _window?.hide();
+    TrayController.instance.showHideTip();
   }
 
   void show() {
+    // 从托盘唤醒时先恢复透明度，不能只依赖焦点事件恢复。
+    _setOpacityOnWindows(1.0);
     _window
       ?..focus()
       ..show();

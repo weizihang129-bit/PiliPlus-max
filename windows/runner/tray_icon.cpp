@@ -97,6 +97,19 @@ void WindowsTrayIcon::Show(const std::wstring& tooltip,
   }
 }
 
+void WindowsTrayIcon::ShowBalloon(const std::wstring& title,
+                                  const std::wstring& info) {
+  if (!added_ || !host_) {
+    return;
+  }
+  NOTIFYICONDATAW nid = nid_;
+  nid.uFlags = NIF_INFO;
+  nid.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND;
+  wcsncpy_s(nid.szInfoTitle, title.c_str(), _TRUNCATE);
+  wcsncpy_s(nid.szInfo, info.c_str(), _TRUNCATE);
+  Shell_NotifyIconW(NIM_MODIFY, &nid);
+}
+
 void WindowsTrayIcon::Destroy() {
   wanted_ = false;
   if (added_ && host_) {

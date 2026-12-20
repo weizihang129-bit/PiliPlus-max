@@ -1,5 +1,7 @@
 #include "flutter_window.h"
 
+#include <cstdint>
+#include <cwchar>
 #include <optional>
 #include <utility>
 
@@ -21,6 +23,27 @@ std::wstring Utf16FromUtf8(const std::string& utf8) {
   MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), static_cast<int>(utf8.size()),
                       utf16.data(), length);
   return utf16;
+}
+
+struct ActivateByPidContext {
+  DWORD pid = 0;
+  HWND hwnd = nullptr;
+};
+
+BOOL CALLBACK EnumWindowsForPid(HWND hwnd, LPARAM lparam) {
+  auto* context = reinterpret_cast<ActivateByPidContext*>(lparam);
+  DWORD pid = 0;
+  ::GetWindowThreadProcessId(hwnd, &pid);
+  if (pid != context->pid) {
+    return TRUE;
+  }
+  wchar_t class_name[256];
+  if (::GetClassNameW(hwnd, class_name, 256) == 0 ||
+      ::wcscmp(class_name, L"FLUTTER_RUNNER_WIN32_WINDOW") != 0) {
+    return TRUE;
+  }
+  context->hwnd = hwnd;
+  return FALSE;
 }
 
 }  // namespace
@@ -61,6 +84,17 @@ bool FlutterWindow::OnCreate() {
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
                  result) {
         HandleTrayMethodCall(call, std::move(result));
+      });
+
+  instance_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "piliplus/instance",
+          &flutter::StandardMethodCodec::GetInstance());
+  instance_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        HandleInstanceMethodCall(call, std::move(result));
       });
 
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
@@ -128,7 +162,60 @@ void FlutterWindow::HandleTrayMethodCall(
     result->Success();
     return;
   }
+  if (method == "balloon") {
+    std::wstring title = L"PiliPlus max";
+    std::wstring message;
+    if (const auto* args = std::get_if<flutter::EncodableMap>(call.arguments())) {
+      auto read_string = [args](const char* key, std::wstring* out) {
+        auto it = args->find(flutter::EncodableValue(key));
+        if (it == args->end()) {
+          return;
+        }
+        if (const auto* value = std::get_if<std::string>(&it->second)) {
+          *out = Utf16FromUtf8(*value);
+        }
+      };
+      read_string("title", &title);
+      read_string("message", &message);
+    }
+    if (tray_icon_ && !message.empty()) {
+      tray_icon_->ShowBalloon(title, message);
+    }
+    result->Success();
+    return;
+  }
   result->NotImplemented();
+}
+
+void FlutterWindow::HandleInstanceMethodCall(
+    const flutter::MethodCall<flutter::EncodableValue>& call,
+    std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+  if (call.method_name() != "activatePid") {
+    result->NotImplemented();
+    return;
+  }
+  int pid = 0;
+  if (const auto* value = std::get_if<int32_t>(call.arguments())) {
+    pid = *value;
+  } else if (const auto* value64 = std::get_if<int64_t>(call.arguments())) {
+    pid = static_cast<int>(*value64);
+  }
+  ActivateByPidContext context;
+  context.pid = static_cast<DWORD>(pid);
+  if (context.pid != 0) {
+    ::EnumWindows(&EnumWindowsForPid, reinterpret_cast<LPARAM>(&context));
+  }
+  if (context.hwnd != nullptr) {
+    if (::IsIconic(context.hwnd)) {
+      ::ShowWindow(context.hwnd, SW_RESTORE);
+    } else {
+      ::ShowWindow(context.hwnd, SW_SHOW);
+    }
+    ::SetForegroundWindow(context.hwnd);
+    result->Success(flutter::EncodableValue(true));
+    return;
+  }
+  result->Success(flutter::EncodableValue(false));
 }
 
 void FlutterWindow::OnTrayEvent(const char* event) {
@@ -144,6 +231,10 @@ void FlutterWindow::OnDestroy() {
     tray_icon_.reset();
   }
   tray_channel_ = nullptr;
+  if (instance_channel_) {
+    instance_channel_->SetMethodCallHandler(nullptr);
+    instance_channel_.reset();
+  }
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -155,6 +246,23 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // Another copy in a different directory launched: bring this window back
+  // (including hidden-to-tray) and let Dart restore opacity/playback state.
+  static const UINT kActivateInstanceMessage =
+      ::RegisterWindowMessageW(L"PiliPlusMax.ActivateInstance");
+  if (message == kActivateInstanceMessage) {
+    if (::IsIconic(hwnd)) {
+      ::ShowWindow(hwnd, SW_RESTORE);
+    } else {
+      ::ShowWindow(hwnd, SW_SHOW);
+    }
+    ::SetForegroundWindow(hwnd);
+    if (instance_channel_) {
+      instance_channel_->InvokeMethod("activate", nullptr);
+    }
+    return 0;
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

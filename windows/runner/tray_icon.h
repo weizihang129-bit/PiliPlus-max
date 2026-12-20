@@ -31,6 +31,9 @@ class WindowsTrayIcon {
   void Show(const std::wstring& tooltip, const std::wstring& show_label,
             const std::wstring& exit_label);
 
+  // Shows a tray balloon tip (used to tell the user the app still runs in tray).
+  void ShowBalloon(const std::wstring& title, const std::wstring& info);
+
   // Removes the icon and releases the HICON and host window.
   void Destroy();
 
