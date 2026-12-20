@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
+import 'package:PiliPlus/common/widgets/theme_skin_deco.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamics_type.dart';
 import 'package:PiliPlus/models/common/dynamic/up_panel_position.dart';
@@ -196,13 +197,7 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
         actions = const EndDrawerButton();
     }
 
-    return Scaffold(
-      primary: false,
-      resizeToAvoidBottomInset: false,
-      backgroundColor: Colors.transparent,
-      appBar: PreferredSize(
-        preferredSize: const .fromHeight(50),
-        child: Row(
+    final appBarRow = Row(
           children: [
             ?leading,
             Expanded(
@@ -250,7 +245,33 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
             ),
             actions,
           ],
-        ),
+        );
+    final decoSkin = skin != null && showWideSkinDeco(context) ? skin : null;
+    return Scaffold(
+      primary: false,
+      resizeToAvoidBottomInset: false,
+      backgroundColor: Colors.transparent,
+      appBar: PreferredSize(
+        preferredSize: const .fromHeight(50),
+        child: decoSkin == null
+            ? appBarRow
+            : Stack(
+                children: [
+                  appBarRow,
+                  Positioned(
+                    right: 58,
+                    top: 10,
+                    child: IgnorePointer(
+                      child: ExcludeSemantics(
+                        child: ThemeSkinRowOrnament(
+                          skin: decoSkin,
+                          iconPath: decoSkin.iconDynamic,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
       ),
       drawer: drawer,
       endDrawer: endDrawer,

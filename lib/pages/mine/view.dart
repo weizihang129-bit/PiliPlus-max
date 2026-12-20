@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/player_bar.dart';
+import 'package:PiliPlus/common/widgets/theme_skin_deco.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/mine_tab_type.dart';
 import 'package:PiliPlus/models/common/nav_bar_config.dart';
@@ -325,9 +326,30 @@ class _MediaPageState extends CommonPageState<MinePage>
               ),
             ),
     );
-    if (skin == null) return bar;
-    // 主题装扮：工具栏图标统一用皮肤前景色，压在页头插画上对比稳定
-    return IconTheme.merge(data: IconThemeData(color: skin.fg), child: bar);
+    final Widget base = skin == null
+        ? bar
+        : IconTheme.merge(data: IconThemeData(color: skin.fg), child: bar);
+    if (skin != null && showWideSkinDeco(context)) {
+      // 2.2.1.88 Windows 宽屏：工具栏行左端原生空白 → 角色徽章挂件（不改布局）
+      return Stack(
+        children: [
+          base,
+          Positioned(
+            left: 16,
+            top: 5,
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: ThemeSkinRowOrnament(
+                  skin: skin,
+                  iconPath: skin.iconMyself,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    return base;
   }
 
   /// 主题装扮：我的页个人信息压在页头插画上，亮底加白辉、暗底加黑影，保证可读

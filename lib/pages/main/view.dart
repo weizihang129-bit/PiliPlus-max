@@ -7,8 +7,10 @@ import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/main_layout.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
 import 'package:PiliPlus/common/widgets/theme_skin_bottom_bar.dart';
+import 'package:PiliPlus/common/widgets/theme_skin_deco.dart';
 import 'package:PiliPlus/common/widgets/theme_skin_header.dart';
 import 'package:PiliPlus/models/common/nav_bar_config.dart';
+import 'package:PiliPlus/models/theme_skin.dart';
 import 'package:PiliPlus/pages/home/view.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
@@ -244,6 +246,38 @@ class _MainAppState extends PopScopeState<MainApp>
     return bottomNav;
   }
 
+  /// 2.2.1.88：Windows 宽屏 + 侧栏布局 + 命中主题皮肤（侧栏皮肤化 / 留白装饰的生效条件）。
+  bool get _isWinSkinSide =>
+      Platform.isWindows &&
+      ThemeSkinUtils.current != null &&
+      !_mainController.useBottomNav;
+
+  /// 2.2.1.88：侧栏底饰（S1）—— 原生空白（最后一项导航以下）里的无卡片融合插画。
+  Widget _skinSideBar(ThemeSkin skin) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 原生空白：内容高 − 头部区(4/9) − 导航块 198 − 12 → 110~196dp
+        final contentH = constraints.maxHeight;
+        final decoH = (contentH * 5 / 9 - 210).clamp(110.0, 196.0);
+        return Stack(
+          children: [
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                child: ExcludeSemantics(
+                  child: ThemeSkinRailArt(skin: skin, height: decoH),
+                ),
+              ),
+            ),
+            _sideBar(),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _sideBar() {
     if (_mainController.navigationBars.length > 1) {
       if (MediaQuery.isTabletOf(context) && _mainController.optTabletNav) {
@@ -252,8 +286,12 @@ class _MainAppState extends PopScopeState<MainApp>
           child: MediaQuery.removePadding(
             context: context,
             removeRight: true,
-            child: Obx(
-              () => DrawerTheme(
+            child: Obx(() {
+              final skin = _isWinSkinSide ? ThemeSkinUtils.current : null;
+              final selected = _mainController.selectedIndex.value;
+              final bars = _mainController.navigationBars;
+              final radius = _mainController.hideSideBarLabel ? 12.0 : 16.0;
+              return DrawerTheme(
                 data: DrawerThemeData(
                   width:
                       (_mainController.hideSideBarLabel ? 80 : 130) +
@@ -263,59 +301,92 @@ class _MainAppState extends PopScopeState<MainApp>
                   /// apply `lib/scripts/navigation_drawer.patch`
                   flex: 5,
                   backgroundColor: Colors.transparent,
+                  indicatorColor: skin == null
+                      ? null
+                      : _colorScheme.primaryContainer,
                   onDestinationSelected: _mainController.setIndex,
-                  selectedIndex: _mainController.selectedIndex.value,
+                  selectedIndex: selected,
                   header: Expanded(flex: 4, child: userAndSearchVertical()),
                   tilePadding: const .symmetric(vertical: 5, horizontal: 12),
-                  indicatorShape: _mainController.hideSideBarLabel
-                      ? const RoundedRectangleBorder(
-                          borderRadius: .all(.circular(12)),
-                        )
-                      : const RoundedRectangleBorder(
-                          borderRadius: .all(.circular(16)),
-                        ),
-                  children: _mainController.navigationBars
-                      .map(
-                        (e) => NavigationDrawerDestination(
-                          label: _mainController.hideSideBarLabel
-                              ? Semantics(
-                                  label: e.label,
-                                  child: const SizedBox.shrink(),
-                                )
-                              : Text(e.label),
-                          icon: _buildIcon(type: e),
-                          selectedIcon: _buildIcon(
-                            type: e,
-                            selected: true,
+                  indicatorShape: RoundedRectangleBorder(
+                    borderRadius: .all(.circular(radius)),
+                    side: skin == null
+                        ? BorderSide.none
+                        : BorderSide(
+                            color: _colorScheme.primary.withValues(
+                              alpha: 0.28,
+                            ),
                           ),
+                  ),
+                  children: [
+                    for (var i = 0; i < bars.length; i++)
+                      NavigationDrawerDestination(
+                        label: _mainController.hideSideBarLabel
+                            ? Semantics(
+                                label: bars[i].label,
+                                child: const SizedBox.shrink(),
+                              )
+                            : Text(
+                                bars[i].label,
+                                style: skin == null
+                                    ? null
+                                    : TextStyle(
+                                        fontSize: 13,
+                                        height: 1.1,
+                                        fontWeight: i == selected
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: i == selected
+                                            ? skin.tailOn
+                                            : skin.tail,
+                                      ),
+                              ),
+                        icon: _buildIcon(type: bars[i]),
+                        selectedIcon: _buildIcon(
+                          type: bars[i],
+                          selected: true,
                         ),
-                      )
-                      .toList(),
+                      ),
+                  ],
                 ),
-              ),
-            ),
+              );
+            }),
           ),
         );
       }
-      return Obx(
-        () => NavigationRail(
+      return Obx(() {
+        final skin = _isWinSkinSide ? ThemeSkinUtils.current : null;
+        final selected = _mainController.selectedIndex.value;
+        final bars = _mainController.navigationBars;
+        return NavigationRail(
           groupAlignment: 0.5,
           labelType: _mainController.hideSideBarLabel ? .none : .selected,
           leading: userAndSearchVertical(),
           backgroundColor: Colors.transparent,
+          indicatorColor: skin == null ? null : Colors.transparent,
           onDestinationSelected: _mainController.setIndex,
-          selectedIndex: _mainController.selectedIndex.value,
-          destinations: _mainController.navigationBars
-              .map(
-                (e) => NavigationRailDestination(
-                  label: Text(e.label),
-                  icon: _buildIcon(type: e),
-                  selectedIcon: _buildIcon(type: e, selected: true),
+          selectedIndex: selected,
+          destinations: [
+            for (var i = 0; i < bars.length; i++)
+              NavigationRailDestination(
+                label: Text(
+                  bars[i].label,
+                  style: skin == null
+                      ? null
+                      : TextStyle(
+                          fontSize: 12,
+                          fontWeight: i == selected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: i == selected ? skin.tailOn : skin.tail,
+                        ),
                 ),
-              )
-              .toList(),
-        ),
-      );
+                icon: _buildIcon(type: bars[i]),
+                selectedIcon: _buildIcon(type: bars[i], selected: true),
+              ),
+          ],
+        );
+      });
     }
     return Container(
       width: 80,
@@ -342,6 +413,8 @@ class _MainAppState extends PopScopeState<MainApp>
       );
     }
 
+    final skin = ThemeSkinUtils.current;
+    final winSkin = Platform.isWindows && skin != null;
     Widget? sideBar;
     Widget? bottomNav;
     final EdgeInsets padding;
@@ -356,21 +429,71 @@ class _MainAppState extends PopScopeState<MainApp>
       }
       padding = _padding.copyWith(bottom: 0);
     } else {
-      sideBar = DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(
-            right: BorderSide(
-              color: _colorScheme.outline.withValues(alpha: 0.06),
-            ),
-          ),
-        ),
-        child: _sideBar(),
-      );
+      sideBar = winSkin
+          ? DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    _colorScheme.primaryContainer,
+                    _colorScheme.surface,
+                  ],
+                  stops: const [0.0, 0.46],
+                ),
+                border: Border(
+                  right: BorderSide(
+                    color: _colorScheme.primary.withValues(alpha: 0.20),
+                  ),
+                ),
+              ),
+              child: _skinSideBar(skin),
+            )
+          : DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(
+                  right: BorderSide(
+                    color: _colorScheme.outline.withValues(alpha: 0.06),
+                  ),
+                ),
+              ),
+              child: _sideBar(),
+            );
       padding = .only(top: _padding.top, right: _padding.right);
     }
 
     Widget body = Padding(padding: padding, child: child);
-    final skin = ThemeSkinUtils.current;
+    if (winSkin && !_mainController.useBottomNav) {
+      // 2.2.1.88 Windows 宽屏主题装扮：右下/左下融合页脚插画（位于页面内容之下，
+      // 只在各页原生底部留白 100/150dp 与卡片缝隙露出；不改任何布局）。
+      final s = skin;
+      body = Stack(
+        children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: Obx(() {
+                  final bars = _mainController.navigationBars;
+                  final index = _mainController.selectedIndex.value;
+                  final isMine =
+                      index >= 0 &&
+                      index < bars.length &&
+                      bars[index] == NavigationBarType.mine;
+                  return ThemeSkinFooterArt(
+                    skin: s,
+                    height: isMine ? 150 : 100,
+                  );
+                }),
+              ),
+            ),
+          ),
+          Positioned.fill(child: body),
+        ],
+      );
+    }
     if (skin != null &&
         !_mainController.useSideBar &&
         MediaQuery.isPortraitOf(context)) {
@@ -428,7 +551,18 @@ class _MainAppState extends PopScopeState<MainApp>
   }
 
   Widget _buildIcon({required NavigationBarType type, bool selected = false}) {
-    final icon = selected ? type.selectIcon : type.icon;
+    final skin = _isWinSkinSide ? ThemeSkinUtils.current : null;
+    final icon = skin != null
+        ? ThemeSkinNavMedallion(
+            skin: skin,
+            iconPath: switch (type) {
+              NavigationBarType.home => skin.iconMain,
+              NavigationBarType.dynamics => skin.iconDynamic,
+              NavigationBarType.mine => skin.iconMyself,
+            },
+            selected: selected,
+          )
+        : (selected ? type.selectIcon : type.icon);
     return type == .dynamics
         ? Obx(
             () {
@@ -451,6 +585,7 @@ class _MainAppState extends PopScopeState<MainApp>
   }
 
   Widget userAndSearchVertical() {
+    final skin = _isWinSkinSide ? ThemeSkinUtils.current : null;
     return Column(
       children: [
         userAvatar(colorScheme: _colorScheme, mainController: _mainController),
@@ -458,6 +593,16 @@ class _MainAppState extends PopScopeState<MainApp>
         msgBadge(_mainController),
         IconButton(
           tooltip: '搜索',
+          style: skin == null
+              ? null
+              : IconButton.styleFrom(
+                  backgroundColor: skin.cardColor,
+                  foregroundColor: skin.tailSelected,
+                  side: BorderSide(
+                    color: skin.tailSelected.withValues(alpha: 0.55),
+                    width: 1.2,
+                  ),
+                ),
           icon: const Icon(
             Icons.search_outlined,
             semanticLabel: '搜索',

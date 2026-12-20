@@ -60,6 +60,10 @@ class _TitleBarPalette {
   static const String fontFamily = 'Microsoft YaHei UI';
   static const List<String> fontFamilyFallback = ['Microsoft YaHei'];
 
+  /// 品牌字标圆体（2.2.1.88）：Nunito ExtraBold（SIL OFL，assets/fonts/nunito_extra_bold.ttf），
+  /// 仅用于左上角「PiliPlus max」；其余标题栏文字仍用 [fontFamily]。
+  static const String brandFontFamily = 'brand_rounded';
+
   /// 效果图默认浅色（mock_titlebar.py TOKENS.default_light）。
   static const _TitleBarPalette _defaultLight = _TitleBarPalette(
     bg: Color(0xFFF5FBF6),
@@ -227,12 +231,14 @@ class WindowsTitleBar extends StatelessWidget {
                     child: Text(
                       'PiliPlus max',
                       style: TextStyle(
-                        fontFamily: _TitleBarPalette.fontFamily,
+                        // 2.2.1.88：品牌字标换圆体 Nunito ExtraBold（17.5px / w800 / ls 0.1），
+                        // 字号、位置（left 6 垂直居中）与字色 palette.primary 不变。
+                        fontFamily: _TitleBarPalette.brandFontFamily,
                         fontFamilyFallback: _TitleBarPalette.fontFamilyFallback,
-                        fontSize: 17,
+                        fontSize: 17.5,
                         height: 1.2,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: 0.3,
+                        letterSpacing: 0.1,
                         color: palette.primary,
                         decoration: TextDecoration.none,
                       ),

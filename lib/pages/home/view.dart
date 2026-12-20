@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_height_widget.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
+import 'package:PiliPlus/common/widgets/theme_skin_deco.dart';
 import 'package:PiliPlus/pages/common/common_page.dart';
 import 'package:PiliPlus/pages/home/controller.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
@@ -90,6 +91,27 @@ class _HomePageState extends CommonPageState<HomePage>
       }
     } else {
       tabBar = const SizedBox(height: 6);
+    }
+    if (skin != null && showWideSkinDeco(context)) {
+      // 2.2.1.88 Windows 宽屏：顶部 TabBar 行右端原生空白 → 角色徽章挂件（不改布局）
+      tabBar = Stack(
+        clipBehavior: Clip.none,
+        children: [
+          tabBar,
+          Positioned(
+            right: Style.safeSpace,
+            top: Style.cardSpace,
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: ThemeSkinRowOrnament(
+                  skin: skin,
+                  iconPath: skin.iconMain,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
     }
     return Column(
       children: [
