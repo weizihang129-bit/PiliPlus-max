@@ -23,6 +23,9 @@ class DynamicsTabController
 
   String? offset;
 
+  /// 本次请求发出时选中的 UP（用于识别「切换 UP 后才回来的旧响应」）。
+  int? _requestHostMid;
+
   late final mainController = Get.find<MainController>();
   final dynamicsController = Get.find<DynamicsController>();
 
@@ -50,22 +53,30 @@ class DynamicsTabController
     // 先判断是不是第一页：offset 在 onRefresh 里被置空
     final isFirstPage = offset == null;
     offset = response.offset;
+    // 请求发出时的 hostMid 与当前不一致 = 切换 UP 前发出的旧响应（晚到）。
+    // 这种响应不能写已读基准、推进全局基准或做置顶归位，否则会把已读
+    // 记到别的 UP 上 / 把基准回退 / 把当前 UP 的列表顺序弄乱
+    final hostNow = dynamicsController.hostMid;
+    final hostAtRequest = _requestHostMid ?? hostNow;
+    final sameHost = hostAtRequest == hostNow;
     // 关注流与 UP 流里出现的视频动态都算：用户可能只停在 UP tab，
     // 只收集 all/video 会让圆点永远没有信号源
-    if (dynamicsController.hostMid == -1) {
+    if (hostNow == -1 && sameHost) {
       dynamicsController.collectVideoMids(response.items);
     }
     // 记下「看到哪儿了」：底栏「动态」徽标靠这个基准只统计更新的视频。
     // 只在关注流的第一页推进——打开单个 UP 的「UP」标签时不该动全局基准，
     // 否则别的 UP 那些比它旧、但你还没看过的视频会被当成已读（少算）
-    if (isFirstPage && dynamicsController.hostMid == -1) {
+    if (isFirstPage && hostNow == -1 && sameHost) {
       VideoUnread.markSeen(response.items);
     }
     // 选中某个 UP 时，这一页（第一页）里最新的视频动态即「该 UP 已读到这里」，
-    // 落盘后下拉刷新重建名单也不会再把圆点亮起来（服务端 has_update 不清零）
+    // 落盘后下拉刷新重建名单也不会再把圆点亮起来（服务端 has_update 不清零）。
+    // 空页 / 弱网空响应不写；切换 UP 后才回来的旧响应也不写
     if (isFirstPage &&
         dynamicsType == DynamicsTabType.up &&
-        dynamicsController.hostMid != -1) {
+        hostNow != -1 &&
+        sameHost) {
       final items = response.items;
       if (items != null) {
         String? newest;
@@ -75,7 +86,13 @@ class DynamicsTabController
           if (id == null || id.isEmpty) continue;
           if (newest == null || VideoUnread.isNewer(id, newest)) newest = id;
         }
-        UpUnread.markRead(dynamicsController.hostMid, newest);
+        if (UpUnread.shouldMarkPageRead(
+          hostAtRequest: hostAtRequest,
+          hostNow: hostNow,
+          newest: newest,
+        )) {
+          UpUnread.markRead(hostNow, newest);
+        }
       }
     }
     // UP 栏选中某个 UP 后走 feed/space，服务端会把该 UP 置顶的那条放在
@@ -83,7 +100,8 @@ class DynamicsTabController
     // 所以仅在第一页把它归位（翻页数据原样追加，不重排）。
     if (isFirstPage &&
         dynamicsType == DynamicsTabType.up &&
-        dynamicsController.hostMid != -1) {
+        hostNow != -1 &&
+        sameHost) {
       normalizeDynamicsTopPin(response.items);
     }
     return response.items;
@@ -94,6 +112,8 @@ class DynamicsTabController
   /// - 选中了某个 UP → 走空间动态接口并带 type=video，服务端只回视频
   @override
   Future<LoadingState<DynamicsDataModel>> customGetData() {
+    // 记下请求发出时的 UP，响应回来时据此识别过期响应
+    _requestHostMid = dynamicsController.hostMid;
     if (dynamicsType != .up) {
       return DynamicsHttp.followDynamic(
         offset: offset,

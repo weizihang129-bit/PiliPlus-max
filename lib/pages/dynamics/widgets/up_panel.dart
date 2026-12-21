@@ -59,12 +59,22 @@ class _UpPanelState extends State<UpPanel> {
   bool _hasDot(UpItem e) {
     final byMid = controller.unreadVideoByMid.value;
     if (byMid != null) {
-      if ((byMid[e.mid] ?? 0) > 0) return true;
+      if ((byMid[e.mid] ?? 0) > 0) {
+        // 分桶表来自统计快照；本地已读基准可能已前进（点过该 UP），
+        // 再用基准兜底一次，避免旧快照让圆点残留
+        return UpUnread.isUnread(
+          e.mid,
+          controller.unreadVideoNewest.value?[e.mid],
+        );
+      }
       // 兜底：mid 没能从接口里解析出来时，改用「该 UP 在关注流里的最新
       // 视频动态 id 是否落在未读视频集合里」，保证底栏有数字时头像能亮
       final latest = controller.latestVideoDynId[e.mid];
       final ids = controller.unreadVideoDynIds.value;
-      return latest != null && ids != null && ids.contains(latest);
+      return latest != null &&
+          ids != null &&
+          ids.contains(latest) &&
+          UpUnread.isUnread(e.mid, latest);
     }
     return (e.hasUpdate ?? false) &&
         controller.videoUpMids.contains(e.mid) &&
@@ -247,12 +257,15 @@ class _UpPanelState extends State<UpPanel> {
   void _onSelect(UpItem item) {
     // 先把「已读到哪儿」落盘，再消掉内存标记：下拉刷新会重建 UpItem，
     // 只看内存标记的话圆点会重新亮起来。补进左栏的博主不在关注流名单里，
-    // 用统计时顺带记下的「他最新那条未读视频 id」才准
-    UpUnread.markRead(
-      item.mid,
-      controller.unreadVideoNewest.value?[item.mid] ??
-          controller.latestVideoDynId[item.mid],
-    );
+    // 用统计时顺带记下的「他最新那条未读视频 id」才准。
+    // 「全部动态」(-1) 不是真实 UP，不写已读基准
+    if (item.mid > 0) {
+      UpUnread.markRead(
+        item.mid,
+        controller.unreadVideoNewest.value?[item.mid] ??
+            controller.latestVideoDynId[item.mid],
+      );
+    }
     item.hasUpdate = false;
     // 与底栏同源的分桶表里删掉自己这一桶，圆点立刻消失、底栏数字同步减去
     // 该 UP 的条数；故意不动 unreadVideoVer，所以这里只消点、头像不跳位

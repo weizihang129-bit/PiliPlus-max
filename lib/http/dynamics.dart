@@ -48,6 +48,9 @@ class UnreadVideoStat {
     required this.authors,
     required this.dynIds,
     required this.orphan,
+    this.idsByMid = const {},
+    this.orphanIds = const [],
+    this.rawAuthors = const {},
   });
 
   final int count;
@@ -56,6 +59,106 @@ class UnreadVideoStat {
   final Map<int, ({String name, String face})> authors;
   final Set<String> dynIds;
   final int orphan;
+
+  /// 原始分桶（本次请求拉到、且按请求开始时的基准过滤过的 id），
+  /// 供 [reconcile] 在响应回来时按最新已读状态重新过滤。
+  final Map<int, List<String>> idsByMid;
+  final List<String> orphanIds;
+  final Map<int, ({String name, String face})> rawAuthors;
+
+  /// 按「当前」本地已读状态重新过滤原始分桶。
+  ///
+  /// 统计请求发出到返回之间，用户可能已经点掉某个 UP 的头像（[UpUnread]
+  /// 前进）或进了动态页（[VideoUnread.lastSeen] 前进）；直接用请求开始时的
+  /// 快照会把已清除的桶写回 UI。这里用最新的 [lastSeen] 与 [isUnread] 重算
+  /// 一遍，口径与 [DynamicsHttp.unreadVideoCount] 收口完全一致。
+  UnreadVideoStat reconcile({
+    required String? lastSeen,
+    required bool Function(int mid, String newest) isUnread,
+    required Set<int>? allowedMids,
+  }) {
+    final keptIds = <int, List<String>>{};
+    for (final e in idsByMid.entries) {
+      final ids = <String>[];
+      for (final id in e.value) {
+        if (lastSeen != null && !VideoUnread.isNewer(id, lastSeen)) continue;
+        ids.add(id);
+      }
+      if (ids.isNotEmpty) keptIds[e.key] = ids;
+    }
+    final keptOrphan = <String>[
+      for (final id in orphanIds)
+        if (lastSeen == null || VideoUnread.isNewer(id, lastSeen)) id,
+    ];
+    return _buildUnreadStat(
+      idsByMid: keptIds,
+      orphanIds: keptOrphan,
+      authors: rawAuthors,
+      isUnread: isUnread,
+      allowedMids: allowedMids,
+    );
+  }
+}
+
+/// 按 UP 整桶过滤后汇总成 [UnreadVideoStat]。
+///
+/// [unreadVideoCount] 收口与 [UnreadVideoStat.reconcile] 共用这一份口径：
+/// - 每个 UP 只保留比 [lastSeen] 新的 id（由调用方先滤好）
+/// - `isUnread(mid, newest)` 为 false 的 UP 整桶丢弃（本地已读基准不旧于它最新视频）
+/// - [allowedMids] 非空时名单外 UP 整桶丢弃、orphan 也不计入
+UnreadVideoStat _buildUnreadStat({
+  required Map<int, List<String>> idsByMid,
+  required List<String> orphanIds,
+  required Map<int, ({String name, String face})> authors,
+  required bool Function(int mid, String newest) isUnread,
+  required Set<int>? allowedMids,
+}) {
+  final byMid = <int, int>{};
+  final newestByMid = <int, String>{};
+  final keptAuthors = <int, ({String name, String face})>{};
+  final dynIds = <String>{};
+  for (final e in idsByMid.entries) {
+    final ids = e.value;
+    String? newest;
+    for (final id in ids) {
+      if (newest == null || VideoUnread.isNewer(id, newest)) newest = id;
+    }
+    if (newest == null) continue;
+    // 这个 UP 已经点开看过（本地已读基准不比它最新视频旧）⇒ 整桶都不算，
+    // 否则「点掉一个头像」之后周期重算又会把它算回来
+    if (!isUnread(e.key, newest)) continue;
+    // 名单外的 UP 整桶丢弃。过滤放在这张同源表上，底栏数字、头像红点、
+    // 左栏补漏三者才会同时一致地收窄
+    if (allowedMids != null && !allowedMids.contains(e.key)) continue;
+    byMid[e.key] = ids.length;
+    newestByMid[e.key] = newest;
+    final a = authors[e.key];
+    if (a != null && (a.name.isNotEmpty || a.face.isNotEmpty)) {
+      keptAuthors[e.key] = a;
+    }
+    dynIds.addAll(ids);
+  }
+  // 过滤模式下 orphan（解析不出 mid）无法归属任何头像，留在数字里会造成
+  // 「底栏有数、左栏无点」，所以不计入；不限制时照旧计入
+  var count = 0;
+  if (allowedMids == null) {
+    dynIds.addAll(orphanIds);
+    count = orphanIds.length;
+  }
+  for (final v in byMid.values) {
+    count += v;
+  }
+  return UnreadVideoStat(
+    count: count,
+    byMid: byMid,
+    newestByMid: newestByMid,
+    authors: keptAuthors,
+    dynIds: dynIds,
+    orphan: orphanIds.length,
+    idsByMid: idsByMid,
+    orphanIds: orphanIds,
+    rawAuthors: authors,
+  );
 }
 
 abstract final class DynamicsHttp {
@@ -137,48 +240,16 @@ abstract final class DynamicsHttp {
 
     // 收口：按 UP 整桶过滤后汇总。每次退出路径都走这里，保证口径一致
     UnreadVideoStat done() {
-      final byMid = <int, int>{};
-      final newestByMid = <int, String>{};
-      final keptAuthors = <int, ({String name, String face})>{};
-      final dynIds = <String>{};
-      for (final e in idsByMid.entries) {
-        final ids = e.value;
-        String? newest;
-        for (final id in ids) {
-          if (newest == null || VideoUnread.isNewer(id, newest)) newest = id;
-        }
-        if (newest == null) continue;
-        // 这个 UP 已经点开看过（本地已读基准不比它最新视频旧）⇒ 整桶都不算，
-        // 否则「点掉一个头像」之后周期重算又会把它算回来
-        if (!UpUnread.isUnread(e.key, newest)) continue;
-        // 名单外的 UP 整桶丢弃。过滤放在这张同源表上，底栏数字、头像红点、
-        // 左栏补漏三者才会同时一致地收窄
-        if (allowedMids != null && !allowedMids.contains(e.key)) continue;
-        byMid[e.key] = ids.length;
-        newestByMid[e.key] = newest;
-        final a = authors[e.key];
-        if (a != null && (a.name.isNotEmpty || a.face.isNotEmpty)) {
-          keptAuthors[e.key] = a;
-        }
-        dynIds.addAll(ids);
-      }
-      // 过滤模式下 orphan（解析不出 mid）无法归属任何头像，留在数字里会造成
-      // 「底栏有数、左栏无点」，所以不计入；不限制时照旧计入
-      var count = 0;
-      if (allowedMids == null) {
-        dynIds.addAll(orphanIds);
-        count = orphanIds.length;
-      }
-      for (final v in byMid.values) {
-        count += v;
-      }
-      return UnreadVideoStat(
-        count: count,
-        byMid: byMid,
-        newestByMid: newestByMid,
-        authors: keptAuthors,
-        dynIds: dynIds,
-        orphan: orphanIds.length,
+      final rawIds = <int, List<String>>{
+        for (final e in idsByMid.entries) e.key: List<String>.of(e.value),
+      };
+      final rawOrphan = List<String>.of(orphanIds);
+      return _buildUnreadStat(
+        idsByMid: rawIds,
+        orphanIds: rawOrphan,
+        authors: Map<int, ({String name, String face})>.of(authors),
+        isUnread: UpUnread.isUnread,
+        allowedMids: allowedMids,
       );
     }
 

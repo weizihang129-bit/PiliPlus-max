@@ -20,7 +20,9 @@ import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/up_unread.dart';
 import 'package:PiliPlus/utils/update.dart';
+import 'package:PiliPlus/utils/video_unread.dart';
 import 'package:collection/collection.dart';
 import 'package:easy_debounce/easy_throttle.dart';
 import 'package:get/get.dart';
@@ -210,6 +212,8 @@ class MainController extends GetxController
       _refreshVideoUnread();
       return;
     }
+    // 综合口径：作废可能还在途的视频统计，避免它晚到覆盖本次结果
+    _unreadReqSeq++;
     DynGrpc.dynRed().then((res) {
       if (res == null) return;
       if (res <= 0) res = 0;
@@ -219,30 +223,51 @@ class MainController extends GetxController
     });
   }
 
+  /// 视频未读统计的请求序号：每发起一次 / 每次清空都自增。
+  /// 晚到的旧响应（启动扫描、弱网慢响应、切页并发）序号对不上直接丢弃。
+  int _unreadReqSeq = 0;
+
   /// 按关注流 + 本地已读基准算「还没刷新过的视频条数」。
   Future<void> _refreshVideoUnread() async {
+    final seq = ++_unreadReqSeq;
     // 「只算关注栏这批 + 特别关注」模式下先算允许名单；null 表示不限制
     // （开关关闭 / 池子还没就绪 / 未登录），此时行为与 2.2.1.44 一致
     final allowed = await dynamicController.resolveAllowedMids();
+    if (seq != _unreadReqSeq) return;
     final res2 = await DynamicsHttp.unreadVideoCount(allowedMids: allowed);
+    // 过期响应（期间又发起了新统计 / 清了徽标 / 切了统计口径）直接丢弃
+    if (seq != _unreadReqSeq) return;
+    if (!accountService.isLogin.value ||
+        dynamicBadgeMode == DynamicBadgeMode.hidden) {
+      return;
+    }
     // 算不出来（还没进过动态页 / 第一页就请求失败）时保持原值，
     // 不回退服务端那个「视频 + 图文 + 转发 + 专栏 + 直播」的合计数——
     // 否则徽标会显示成「视频或动态的数量」，与「未读视频数」的口径不符
     if (res2 == null) return;
-    setDynCount(res2.count);
+    // 请求期间本地已读状态可能已经前进（点掉某个 UP 头像、进了动态页推进
+    // 全局基准）：用最新已读状态重新过滤原始分桶，旧快照不能把红点写回来
+    final current = res2.reconcile(
+      lastSeen: VideoUnread.lastSeen,
+      isUnread: UpUnread.isUnread,
+      allowedMids: allowed,
+    );
+    setDynCount(current.count);
     // 同一次统计顺带得出的「每个 UP 几条未读」：左侧 UP 栏用它画头像圆点，
     // 底栏数字就是这张表之和，所以「底栏几条」与「哪些 UP 亮」永远一致
     _setUnreadVideo(
-      res2.byMid,
-      res2.dynIds,
-      res2.orphan,
-      newest: res2.newestByMid,
-      authors: res2.authors,
+      current.byMid,
+      current.dynIds,
+      current.orphan,
+      newest: current.newestByMid,
+      authors: current.authors,
     );
   }
 
   /// 关掉徽标（切到「隐藏」时立刻生效，不必等下一次周期检查）
   void clearDynBadge() {
+    // 作废还在途的统计，防止它回来后又把徽标点亮
+    _unreadReqSeq++;
     setDynCount(0);
     _setUnreadVideo(const <int, int>{}, const <String>{}, 0);
   }
