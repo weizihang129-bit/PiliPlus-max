@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show kDebugMode, visibleForTesting;
 import 'package:flutter/services.dart';
 
 /// 关闭悬浮窗时原生返回的状态：当前播放进度 + 所属视频
@@ -22,7 +23,11 @@ abstract final class MiniWindowChannel {
     'com.example.piliplus/mini_window',
   );
 
-  static bool get isSupported => Platform.isAndroid;
+  @visibleForTesting
+  static bool? debugSupportedOverride;
+
+  static bool get isSupported =>
+      (kDebugMode ? debugSupportedOverride : null) ?? Platform.isAndroid;
 
   static Future<bool> isGranted() async {
     if (!isSupported) return false;
@@ -56,7 +61,8 @@ abstract final class MiniWindowChannel {
     }
   }
 
-  static Future<void> open({
+  /// 返回原生是否接受启动请求。成功回包为 null，此时尚未确认首帧。
+  static Future<bool> open({
     required List<String> videoUrls,
     required List<String> audioUrls,
     required String title,
@@ -66,10 +72,9 @@ abstract final class MiniWindowChannel {
     required int videoW,
     required int videoH,
   }) async {
-    if (!isSupported) return;
-    if (videoUrls.isEmpty) return;
+    if (!isSupported || videoUrls.isEmpty) return false;
     try {
-      await _channel.invokeMethod('open', {
+      await _channel.invokeMethod<void>('open', {
         'videoUrls': videoUrls,
         'audioUrls': audioUrls,
         'title': title,
@@ -79,7 +84,12 @@ abstract final class MiniWindowChannel {
         'vw': videoW,
         'vh': videoH,
       });
-    } catch (_) {}
+      return true;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
   }
 
   /// 关闭悬浮窗并同步释放原生播放器；返回关闭前的小窗状态（没在显示返回 null）。

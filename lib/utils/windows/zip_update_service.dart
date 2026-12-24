@@ -383,8 +383,7 @@ abstract final class ZipUpdateService {
         [0xEF, 0xBB, 0xBF, ...utf8.encode(kZipUpdaterScript)],
         flush: true,
       );
-      // 待消费标记：新版本启动后据此轮询等待更新器写回执（更新器要观察
-      // 新进程存活 5 秒后才写 success）
+      // 新版本启动后等待更新器确认首帧及进程存活，再消费回执。
       pendingFile.writeAsStringSync(
         jsonEncode({
           'fromVersion': BuildConfig.versionName,
@@ -437,6 +436,23 @@ abstract final class ZipUpdateService {
       );
     } catch (e) {
       throw ZipUpdateException('无法启动更新程序（PowerShell）：${_describeError(e)}');
+    }
+  }
+
+  /// 仅由本次更新器启动的进程在首帧完成后回传自己的 PID。
+  static Future<void> confirmFirstFrame({
+    String? nonceOverride,
+    String? tempDirOverride,
+  }) async {
+    final nonce =
+        nonceOverride ?? Platform.environment['PILIPLUS_UPDATE_NONCE'];
+    if (nonce == null || !RegExp(r'^[a-f0-9]{32}$').hasMatch(nonce)) return;
+    final dir = tempDirOverride ?? _updaterTempDir.path;
+    try {
+      await File(p.join(dir, 'ready_$nonce.txt'))
+          .writeAsString('$pid', flush: true);
+    } on FileSystemException {
+      // 写入失败时更新器会保留旧版备份，不阻断本次正常启动。
     }
   }
 
@@ -506,56 +522,41 @@ abstract final class ZipUpdateService {
     } catch (_) {}
   }
 
-  /// 清理残留：过期更新脚本/日志、超过 30 分钟的临时解压目录与旧备份目录
-  static Future<void> cleanupStale() async {
+  /// 首帧后仅清理本应用的过期脚本。回执及日志可能正在使用，
+  /// 安装目录旁的备份和解压目录也无法仅凭名称判断归属。
+  static Future<void> cleanupStale({String? tempDirOverride}) {
+    final path = tempDirOverride ?? _updaterTempDir.path;
+    return Isolate.run(() => _cleanExpiredScripts(path));
+  }
+
+  static void _cleanExpiredScripts(String path) {
     try {
-      final now = DateTime.now();
-      final dir = _updaterTempDir;
-      if (dir.existsSync()) {
-        final cutoff = now.subtract(const Duration(days: 1));
-        for (final e in dir.listSync(followLinks: false)) {
-          try {
-            final base = p.basename(e.path);
-            if (base == _kResultFileName || base == _kPendingFileName) {
-              if (e.statSync().modified.isBefore(
-                now.subtract(const Duration(minutes: 10)),
-              )) {
-                e.deleteSync();
-              }
-              continue;
-            }
-            if (e.statSync().modified.isBefore(cutoff)) {
-              e.deleteSync(recursive: true);
-            }
-          } catch (_) {}
+      final dir = Directory(path);
+      if (p.basename(dir.path) != 'PiliPlusUpdater' ||
+          FileSystemEntity.typeSync(dir.path, followLinks: false) !=
+              FileSystemEntityType.directory) {
+        return;
+      }
+      final cutoff = DateTime.now().subtract(const Duration(days: 1));
+      final scriptName = RegExp(r'^update_(\d{13})\.ps1$');
+      for (final entry in dir.listSync(followLinks: false)) {
+        if (entry is! File) continue;
+        final match = scriptName.firstMatch(p.basename(entry.path));
+        if (match == null ||
+            int.parse(match[1]!) >= cutoff.millisecondsSinceEpoch) {
+          continue;
+        }
+        try {
+          if (entry.lastModifiedSync().isBefore(cutoff)) {
+            entry.deleteSync();
+          }
+        } on FileSystemException {
+          // 脚本已移走或正在被占用，留待下次启动。
         }
       }
-      final parent = Directory(p.dirname(installDir));
-      if (!parent.existsSync()) return;
-      final installExists = Directory(installDir).existsSync();
-      final cutoff = now.subtract(const Duration(days: 1));
-      final stageCutoff = now.subtract(const Duration(minutes: 30));
-      final bakReg = RegExp(r'\.pili_(?:bak|failed)_(\d{8})_(\d{6})$');
-      for (final e in parent.listSync(followLinks: false)) {
-        final name = p.basename(e.path);
-        if (_samePath(e.path, installDir)) continue;
-        try {
-          if (name.startsWith('.piliplus_update_')) {
-            if (e.statSync().modified.isBefore(stageCutoff)) {
-              e.deleteSync(recursive: true);
-            }
-            continue;
-          }
-          final m = bakReg.firstMatch(name);
-          if (m != null && installExists) {
-            final t = _parseStamp(m.group(1)!, m.group(2)!);
-            if (t != null && t.isBefore(cutoff)) {
-              e.deleteSync(recursive: true);
-            }
-          }
-        } catch (_) {}
-      }
-    } catch (_) {}
+    } on FileSystemException {
+      // 临时目录可能在枚举过程中被系统清理。
+    }
   }
 
   // ---------------- 以下为内部实现 ----------------
@@ -1416,23 +1417,4 @@ bool _samePath(String a, String b) {
   }
 
   return norm(a) == norm(b);
-}
-
-DateTime? _parseStamp(String ymd, String hms) {
-  if (ymd.length != 8 || hms.length != 6) return null;
-  final y = int.tryParse(ymd.substring(0, 4));
-  final mo = int.tryParse(ymd.substring(4, 6));
-  final d = int.tryParse(ymd.substring(6, 8));
-  final h = int.tryParse(hms.substring(0, 2));
-  final mi = int.tryParse(hms.substring(2, 4));
-  final s = int.tryParse(hms.substring(4, 6));
-  if (y == null ||
-      mo == null ||
-      d == null ||
-      h == null ||
-      mi == null ||
-      s == null) {
-    return null;
-  }
-  return DateTime(y, mo, d, h, mi, s);
 }

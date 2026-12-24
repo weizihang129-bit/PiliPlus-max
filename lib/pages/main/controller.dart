@@ -200,8 +200,17 @@ class MainController extends GetxController
     }
   }
 
+  bool get _canCheckDynamics =>
+      !isClosed &&
+      hasDyn &&
+      accountService.isLogin.value &&
+      dynamicBadgeMode != DynamicBadgeMode.hidden;
+
+  @protected
+  Future<int?> fetchDynamicCount() => DynGrpc.dynRed();
+
   void getUnreadDynamic() {
-    if (!accountService.isLogin.value || !hasDyn) {
+    if (!_canCheckDynamics) {
       return;
     }
     // 「只统计视频」时完全不看服务端的 dynRed。
@@ -213,9 +222,9 @@ class MainController extends GetxController
       return;
     }
     // 综合口径：作废可能还在途的视频统计，避免它晚到覆盖本次结果
-    _unreadReqSeq++;
-    DynGrpc.dynRed().then((res) {
-      if (res == null) return;
+    final seq = ++_unreadReqSeq;
+    fetchDynamicCount().then((res) {
+      if (res == null || seq != _unreadReqSeq || !_canCheckDynamics) return;
       if (res <= 0) res = 0;
       setDynCount(res);
       // 综合口径没有分桶表，UP 栏回退到旧的 has_update 判定
@@ -233,14 +242,10 @@ class MainController extends GetxController
     // 「只算关注栏这批 + 特别关注」模式下先算允许名单；null 表示不限制
     // （开关关闭 / 池子还没就绪 / 未登录），此时行为与 2.2.1.44 一致
     final allowed = await dynamicController.resolveAllowedMids();
-    if (seq != _unreadReqSeq) return;
+    if (seq != _unreadReqSeq || !_canCheckDynamics) return;
     final res2 = await DynamicsHttp.unreadVideoCount(allowedMids: allowed);
     // 过期响应（期间又发起了新统计 / 清了徽标 / 切了统计口径）直接丢弃
-    if (seq != _unreadReqSeq) return;
-    if (!accountService.isLogin.value ||
-        dynamicBadgeMode == DynamicBadgeMode.hidden) {
-      return;
-    }
+    if (seq != _unreadReqSeq || !_canCheckDynamics) return;
     // 算不出来（还没进过动态页 / 第一页就请求失败）时保持原值，
     // 不回退服务端那个「视频 + 图文 + 转发 + 专栏 + 直播」的合计数——
     // 否则徽标会显示成「视频或动态的数量」，与「未读视频数」的口径不符
@@ -252,13 +257,19 @@ class MainController extends GetxController
       isUnread: UpUnread.isUnread,
       allowedMids: allowed,
     );
+    applyUnreadVideo(current, poolOnly: allowed != null);
+  }
+
+  @protected
+  void applyUnreadVideo(UnreadVideoStat current, {required bool poolOnly}) {
     setDynCount(current.count);
     // 同一次统计顺带得出的「每个 UP 几条未读」：左侧 UP 栏用它画头像圆点，
     // 底栏数字就是这张表之和，所以「底栏几条」与「哪些 UP 亮」永远一致
     _setUnreadVideo(
       current.byMid,
       current.dynIds,
-      current.orphan,
+      // 限定名单时 count 已排除无作者视频，刷新头像时也不能加回。
+      poolOnly ? 0 : current.orphan,
       newest: current.newestByMid,
       authors: current.authors,
     );
@@ -268,6 +279,7 @@ class MainController extends GetxController
   void clearDynBadge() {
     // 作废还在途的统计，防止它回来后又把徽标点亮
     _unreadReqSeq++;
+    if (!hasDyn) return;
     setDynCount(0);
     _setUnreadVideo(const <int, int>{}, const <String>{}, 0);
   }
@@ -469,7 +481,7 @@ class MainController extends GetxController
       queryUnreadMsg();
       getUnreadDynamic();
     } else {
-      setDynCount();
+      clearDynBadge();
     }
   }
 }

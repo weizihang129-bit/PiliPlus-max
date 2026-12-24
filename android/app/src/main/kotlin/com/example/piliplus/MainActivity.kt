@@ -54,7 +54,8 @@ class MainActivity : AudioServiceActivity() {
                             }
                         }
                     }
-                    "close" -> result.success(AndroidHelper.miniWindowClose())
+                    // StandardMessageCodec 支持 List，不支持 Java 的 String[]。
+                    "close" -> result.success(AndroidHelper.miniWindowClose()?.toList())
                     "togglePlay" -> {
                         AndroidHelper.miniWindowTogglePlay()
                         result.success(null)

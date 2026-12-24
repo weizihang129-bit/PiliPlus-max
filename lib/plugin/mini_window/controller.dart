@@ -83,7 +83,8 @@ class MiniWindowController {
           SmartDialog.showToast('没有可用的播放地址');
           return false;
         }
-        await MiniWindowChannel.open(
+        // 等原生确认后再允许退页或暂停主播放器，期间保持 _busy。
+        final opened = await MiniWindowChannel.open(
           videoUrls: picked.$1,
           audioUrls: picked.$2,
           title: title,
@@ -93,7 +94,8 @@ class MiniWindowController {
           videoW: width ?? 16,
           videoH: height ?? 9,
         );
-        return true;
+        if (!opened) SmartDialog.showToast('小窗启动失败');
+        return opened;
       }
       SmartDialog.showToast('获取播放地址失败');
       return false;

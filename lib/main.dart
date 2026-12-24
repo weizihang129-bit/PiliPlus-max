@@ -154,7 +154,9 @@ Future<void> _startApp() async {
           attempt >= 3) {
         rethrow;
       }
-      if (kDebugMode) debugPrint('GStorage init conflict (attempt $attempt): $e');
+      if (kDebugMode) {
+        debugPrint('GStorage init conflict (attempt $attempt): $e');
+      }
       final retry = await StartupRecovery.resolveStorageConflict(
         e,
         attempt: attempt,
@@ -259,6 +261,9 @@ Future<void> _startApp() async {
 
   if (Platform.isWindows) {
     _handleZipUpdateResult();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ZipUpdateService.cleanupStale().ignore();
+    });
   }
 
   if (PlatformUtils.isDesktop) {
@@ -523,15 +528,13 @@ class _CustomHttpOverrides extends HttpOverrides {
   }
 }
 
-/// 启动阶段本地数据（Hive）初始化失败时的兜底提示。
-/// 最常见的原因是另一个 PiliPlus 实例仍在后台运行，独占了 hive 目录下的锁文件。
-/// 此时 Flutter 界面不一定起得来，所以直接弹 Win32 原生对话框。
 /// 从压缩包更新后的首次启动：消费更新器回执并提示用户（成功弹窗 / 失败原因）
 ///
 /// 更新器在应用退出后完成备份、替换、拉起新版本，并写入 result.json；
 /// 这里读取后立即删除，避免重复提示（超过 1 小时的回执视为过期直接忽略）。
 Future<void> _handleZipUpdateResult() async {
-  ZipUpdateService.cleanupStale().ignore();
+  await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
+  await ZipUpdateService.confirmFirstFrame();
   final result = await ZipUpdateService.consumeLastResult();
   if (result == null) return;
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -559,6 +562,7 @@ Future<void> _handleZipUpdateResult() async {
       },
     );
   } else {
+    final unconfirmed = result.stage == 'unconfirmed';
     SmartDialog.show(
       animationType: SmartAnimationType.centerFade_otherSlide,
       builder: (context) {
@@ -566,7 +570,9 @@ Future<void> _handleZipUpdateResult() async {
         final detail = result.message.trim();
         final rollbackFailed =
             result.stage == 'rollback' || detail.contains('回滚失败');
-        final text = detail.isEmpty
+        final text = unconfirmed
+            ? '$detail\n\n请先检查当前版本能否正常使用，确认之前请保留备份。'
+            : detail.isEmpty
             ? (rollbackFailed
                   ? '更新失败且自动回滚未完成，请查看更新日志并手动恢复程序文件；用户数据未受影响。'
                   : '更新未完成，已恢复旧版本。')
@@ -574,7 +580,7 @@ Future<void> _handleZipUpdateResult() async {
             ? '$detail\n\n自动回滚未完成，请按上方备份目录手动恢复程序文件；用户数据目录未改动。'
             : '$detail\n\n当前仍为 v${BuildConfig.versionName}，原程序与用户数据未受影响。';
         return AlertDialog(
-          title: const Text('从压缩包更新失败'),
+          title: Text(unconfirmed ? '更新启动待确认' : '从压缩包更新失败'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

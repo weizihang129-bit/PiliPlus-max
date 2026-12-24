@@ -96,7 +96,8 @@ class DynamicsController
         mids.add(mid);
         final id = item.idStr?.toString();
         if (id != null && id.isNotEmpty) {
-          final old = latestVideoDynId[mid] ?? latest[mid];
+          // 同一 UP 在同一批里可能有多条，先与本批已取到的最大值比较。
+          final old = latest[mid] ?? latestVideoDynId[mid];
           if (old == null || VideoUnread.isNewer(id, old)) {
             latest[mid] = id;
           }
@@ -140,8 +141,17 @@ class DynamicsController
     return <int>{...upPoolMids, ...special};
   }
 
+  Future<LoadingState<FollowData>> fetchSpecialPage(int mid, int pn) =>
+      MemberHttp.followUpGroup(mid: mid, tagid: -10, pn: pn, ps: 50);
+
   /// 特别关注（tagid = -10）成员名单。24 小时内复用，失败沿用上次结果。
   Future<Set<int>> _loadSpecialMids() async {
+    final mid = Accounts.main.mid;
+    if (mid != _specialAccount) {
+      _specialAccount = mid;
+      _specialMids = <int>{};
+      _specialAt = null;
+    }
     final now = DateTime.now();
     final at = _specialAt;
     if (at != null && now.difference(at) < const Duration(hours: 24)) {
@@ -151,20 +161,18 @@ class DynamicsController
       final ids = <int>{};
       // 特别关注一般不超过 50 位，最多取两页即止，避免接口异常时反复请求
       for (var pn = 1; pn <= 2; pn++) {
-        final res = await MemberHttp.followUpGroup(
-          mid: Accounts.main.mid,
-          tagid: -10,
-          pn: pn,
-          ps: 50,
-        );
+        final res = await fetchSpecialPage(mid, pn);
+        if (isClosed || Accounts.main.mid != mid) return const <int>{};
         if (res case Success<FollowData>(:final response)) {
-          final list = response.list ?? const [];
+          final list = response.list;
+          if (list == null) return _specialMids;
           for (final e in list) {
             if (e.mid > 0) ids.add(e.mid);
           }
           if (list.length < 50) break;
         } else {
-          break;
+          // 请求失败不代表名单为空。第二页失败也不能把半份名单缓存 24 小时。
+          return _specialMids;
         }
       }
       _specialMids = ids;
@@ -195,6 +203,7 @@ class DynamicsController
   final RxSet<int> upPoolMids = Pref.dynamicsUpPoolMids.obs;
 
   /// 特别关注（tagid = -10）成员缓存，24 小时内复用。
+  int? _specialAccount;
   Set<int> _specialMids = <int>{};
   DateTime? _specialAt;
 

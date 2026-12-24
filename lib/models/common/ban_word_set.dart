@@ -45,12 +45,20 @@ class BanWordSet {
           .where((e) => e.isNotEmpty)
           .toList(growable: false);
       // 全站标记必须是词库里存在的词；脏数据（词已删、标记还在）直接丢掉
-      final globalPlain = read(
-        'globalPlain',
-      ).where(plain.contains).toList(growable: false);
-      final globalRegex = read(
-        'globalRegex',
-      ).map(normalizeRegex).where(regex.contains).toList(growable: false);
+      // 只给有全站标记的词库建索引，保留原标记顺序和重复项。
+      List<String> retainKnown(List<String> words, List<String> marked) {
+        if (marked.isEmpty) return const [];
+        final Iterable<String> known = marked.length == 1
+            ? words
+            : words.toSet();
+        return marked.where(known.contains).toList(growable: false);
+      }
+
+      final globalPlain = retainKnown(plain, read('globalPlain'));
+      final globalRegex = retainKnown(
+        regex,
+        read('globalRegex').map(normalizeRegex).toList(growable: false),
+      );
       return BanWordSet(
         plain: plain,
         regex: regex,

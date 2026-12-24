@@ -16,7 +16,8 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
+import 'package:flutter/foundation.dart'
+    show debugPrint, kDebugMode, visibleForTesting;
 
 /// 进度上报：[stage] 是当前阶段文案，[ratio] 是 0~1 的真实下界进度。
 ///
@@ -319,7 +320,7 @@ abstract final class AiSummaryService {
       }
       // PCDN（mcdn）候选实测 404，必须逐个探测后再下载（实测 upos 镜像才通）
       onProgress?.call('正在探测可用音轨', 0.24);
-      final audioUrl = await _probeAudioUrl(audioUrls, bvid);
+      final audioUrl = await probeAudioUrl(_cdn, audioUrls, bvid);
       if (audioUrl == null) {
         throw const AiSummaryException('所有音轨地址都不可用');
       }
@@ -328,31 +329,7 @@ abstract final class AiSummaryService {
       if (!dir.existsSync()) dir.createSync(recursive: true);
       tmp = File('${dir.path}/ai_sum_$tag.m4a');
       onProgress?.call('正在下载音频 0%', 0.26);
-      await _cdn.download(
-        audioUrl,
-        tmp.path,
-        options: Options(
-          headers: {
-            'User-Agent': _ua,
-            'Referer': 'https://www.bilibili.com/video/$bvid/',
-          },
-        ),
-        onReceiveProgress: (received, total) {
-          if (total > 0) {
-            final p = (received / total).clamp(0.0, 1.0);
-            onProgress?.call(
-              '正在下载音频 ${(p * 100).toStringAsFixed(0)}%',
-              0.26 + 0.24 * p,
-            );
-          }
-        },
-      );
-      if (!tmp.existsSync() || tmp.lengthSync() < 1024) {
-        throw const AiSummaryException('音轨下载失败');
-      }
-      if (tmp.lengthSync() > 50 * 1024 * 1024) {
-        throw const AiSummaryException('音轨超过 50MB，服务商不接受');
-      }
+      await downloadAudio(_cdn, audioUrl, bvid, tmp, onProgress: onProgress);
 
       onProgress?.call('正在语音转写，服务商不返回进度', 0.52);
       final form = FormData.fromMap({
@@ -418,30 +395,102 @@ abstract final class AiSummaryService {
     return const [];
   }
 
-  /// 逐个 Range 探测候选地址，返回第一个真正能取到字节的。
-  static Future<String?> _probeAudioUrl(
+  static Map<String, String> _audioHeaders(String bvid) => {
+    'User-Agent': _ua,
+    'Referer': 'https://www.bilibili.com/video/$bvid/',
+  };
+
+  /// 部分节点忽略 Range，拿到第一块非空数据就中止，避免下载两遍。
+  @visibleForTesting
+  static Future<String?> probeAudioUrl(
+    Dio cdn,
     List<String> urls,
     String bvid,
   ) async {
     for (final url in urls) {
+      final token = CancelToken();
       try {
-        final res = await _cdn.get<List<int>>(
+        final res = await cdn.get<ResponseBody>(
           url,
+          cancelToken: token,
           options: Options(
-            responseType: ResponseType.bytes,
-            headers: {
-              'User-Agent': _ua,
-              'Referer': 'https://www.bilibili.com/video/$bvid/',
-              'Range': 'bytes=0-1023',
-            },
-            validateStatus: (s) => s != null && s < 400,
+            responseType: ResponseType.stream,
+            receiveDataWhenStatusError: false,
+            headers: {..._audioHeaders(bvid), 'Range': 'bytes=0-1023'},
+            validateStatus: (s) => s == 200 || s == 206,
             receiveTimeout: const Duration(seconds: 15),
           ),
         );
-        if ((res.data?.length ?? 0) > 0) return url;
-      } catch (_) {}
+        if (await res.data!.stream.any((chunk) => chunk.isNotEmpty)) return url;
+      } catch (_) {
+        // 节点报错，继续下一候选。
+      } finally {
+        // Dio 的响应流还有上游订阅和超时计时器，不能只取消下游监听。
+        token.cancel();
+        // 等待 Dio 分派取消通知，再返回候选，避免探测流与正式下载重叠。
+        await token.whenCancel;
+      }
     }
     return null;
+  }
+
+  /// 按实际写入量报告进度。无长度头或长度头偏小时仍在越界写入前停止。
+  @visibleForTesting
+  static Future<void> downloadAudio(
+    Dio cdn,
+    String url,
+    String bvid,
+    File tmp, {
+    AiProgressFn? onProgress,
+  }) async {
+    const limit = 50 * 1024 * 1024;
+    const tooLarge = AiSummaryException('音轨超过 50MB，服务商不接受');
+    final token = CancelToken();
+    try {
+      final res = await cdn.get<ResponseBody>(
+        url,
+        cancelToken: token,
+        options: Options(
+          responseType: ResponseType.stream,
+          receiveDataWhenStatusError: false,
+          headers: _audioHeaders(bvid),
+        ),
+      );
+      final rawLength = res.headers.value(Headers.contentLengthHeader);
+      final length = int.tryParse(rawLength ?? '') ?? -1;
+      if (length > limit) throw tooLarge;
+      final encoding = res.headers.value(Headers.contentEncodingHeader);
+      final knownSize =
+          length > 0 && (encoding == null || encoding == 'identity');
+      final file = await tmp.open(mode: FileMode.write);
+      try {
+        var received = 0;
+        await for (final chunk in res.data!.stream) {
+          if (chunk.isEmpty) continue;
+          received += chunk.length;
+          if (received > limit) throw tooLarge;
+          await file.writeFrom(chunk);
+          if (knownSize) {
+            final p = (received / length).clamp(0.0, 1.0);
+            onProgress?.call(
+              '正在下载音频 ${(p * 100).toStringAsFixed(0)}%',
+              0.26 + 0.24 * p,
+            );
+          }
+        }
+        if (received < 1024) throw const AiSummaryException('音轨下载失败');
+      } finally {
+        await file.close();
+      }
+    } catch (_) {
+      token.cancel();
+      try {
+        await tmp.delete();
+      } on FileSystemException {
+        // 超限时可能尚未创建文件，保留原始下载错误。
+      }
+      rethrow;
+    }
   }
 
   // ---------------------------------------------------------------- 模型

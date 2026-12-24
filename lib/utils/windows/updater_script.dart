@@ -3,7 +3,7 @@
 /// 运行方式：应用校验并解压新版本到临时目录后，把本脚本写到
 /// `%TEMP%\PiliPlusUpdater\update_<ts>.ps1`，用独立进程启动，随后应用退出。
 /// 脚本负责：等待旧进程退出 → 备份并替换安装目录 → 启动新版本 → 成功后清理备份，
-/// 任何一步失败都回滚到旧版本并把原因写入 result.json 供下次启动时提示。
+/// 新版明确启动失败才回滚，未确认时保留备份。结果写入 result.json。
 ///
 /// 注意：脚本以 UTF-8 带 BOM 写出（Windows PowerShell 5.1 读无 BOM 的 UTF-8 会把中文读乱）。
 const String kZipUpdaterScript = r'''
@@ -51,11 +51,12 @@ function Write-Result([string]$status, [string]$stage, [string]$message) {
 function Remove-StageRoot {
   try {
     $newDir = Split-Path -Parent $StageNewDir
-    if ($newDir -and (Test-Path -LiteralPath $newDir)) {
-      Remove-Item -LiteralPath $newDir -Recurse -Force -ErrorAction SilentlyContinue
-    }
     $rootDir = Split-Path -Parent $newDir
-    if ($rootDir -and (Test-Path -LiteralPath $rootDir)) {
+    if ((Split-Path -Leaf $StageNewDir) -ne 'PiliPlus_max' -or
+        (Split-Path -Leaf $newDir) -ne 'new' -or
+        (Split-Path -Leaf $rootDir) -notmatch '^\.piliplus_update_\d{13}$' -or
+        (Split-Path -Parent $rootDir) -ne $parentDir) { return }
+    if (Test-Path -LiteralPath $rootDir -PathType Container) {
       Remove-Item -LiteralPath $rootDir -Recurse -Force -ErrorAction SilentlyContinue
     }
   } catch { }
@@ -114,7 +115,7 @@ try {
   while ($true) {
     try {
       if (Test-Path -LiteralPath $backupDir) {
-        Remove-Item -LiteralPath $backupDir -Recurse -Force -ErrorAction SilentlyContinue
+        throw '备份目录已存在，停止覆盖'
       }
       Move-Item -LiteralPath $installLeaf -Destination $backupDir -ErrorAction Stop
       break
@@ -150,15 +151,39 @@ try {
   $placedNew = $true
   Write-Log ('new version placed: ' + $installLeaf)
 
-  # 5. 启动新版本并观察 5 秒
+  # 5. 错误弹窗也会维持进程存活，需收到本次启动的首帧确认。
   $newExe = Join-Path $installLeaf $ExeName
-  $proc = Start-Process -FilePath $newExe -WorkingDirectory $installLeaf -PassThru
-  Start-Sleep -Seconds 5
-  $proc.Refresh()
-  if ($proc.HasExited) {
-    throw ('新版本启动后立即退出了（退出码 ' + $proc.ExitCode + '）')
+  $nonce = [Guid]::NewGuid().ToString('N')
+  $ready = Join-Path (Split-Path -Parent $ResultFile) ('ready_' + $nonce + '.txt')
+  $env:PILIPLUS_UPDATE_NONCE = $nonce
+  try {
+    $proc = Start-Process -FilePath $newExe -WorkingDirectory $installLeaf -PassThru
+  } finally {
+    $env:PILIPLUS_UPDATE_NONCE = $null
   }
-  Write-Log ('new version running: pid=' + $proc.Id)
+  $confirmed = $false
+  for ($i = 1; $i -le 60; $i++) {
+    Start-Sleep -Milliseconds 250
+    $proc.Refresh()
+    if ($proc.HasExited) {
+      throw ('新版本启动后立即退出了（退出码 ' + $proc.ExitCode + '）')
+    }
+    if ($i -lt 20) { continue }
+    try {
+      if ([IO.File]::Exists($ready) -and [IO.File]::ReadAllText($ready) -eq [string]$proc.Id) {
+        $confirmed = $true
+        break
+      }
+    } catch { }
+  }
+  if (-not $confirmed) {
+    Write-Log ('startup unconfirmed; backup kept: ' + $backupDir)
+    Write-Result 'pending' 'unconfirmed' ('未收到新版首帧确认。已保留原版本备份：' + $backupDir)
+    Remove-StageRoot
+    exit 0
+  }
+  Remove-Item -LiteralPath $ready -Force -ErrorAction SilentlyContinue
+  Write-Log ('new version ready: pid=' + $proc.Id)
 
   # 6. 成功：回报结果并清理备份 / 临时解压目录
   Write-Result 'success' 'done' ('已从 ' + $FromVersion + ' 更新到 ' + $ToVersion)
@@ -177,25 +202,22 @@ try {
     # 回滚：把启动失败的新目录移走，恢复备份
     if ($placedNew -and (Test-Path -LiteralPath $installLeaf)) {
       $failedDir = $installLeaf + '.pili_failed_' + (Get-Date -Format 'yyyyMMdd_HHmmss')
-      try {
-        Move-Item -LiteralPath $installLeaf -Destination $failedDir -ErrorAction Stop
-        Remove-Item -LiteralPath $failedDir -Recurse -Force -ErrorAction SilentlyContinue
-      } catch {
-        Write-Log ('move failed dir: ' + $_.Exception.Message.Trim())
-      }
+      if (Test-Path -LiteralPath $failedDir) { throw '失败目录已存在' }
+      Move-Item -LiteralPath $installLeaf -Destination $failedDir -ErrorAction Stop
     }
-    if ($movedOld -and (-not (Test-Path -LiteralPath $installLeaf)) -and (Test-Path -LiteralPath $backupDir)) {
-      Move-Item -LiteralPath $backupDir -Destination $installLeaf -ErrorAction Stop
-      Write-Log 'rollback restored old version'
+    if (-not $movedOld -or (Test-Path -LiteralPath $installLeaf) -or
+        -not (Test-Path -LiteralPath (Join-Path $backupDir $ExeName) -PathType Leaf)) {
+      throw '无法确认备份或原目录状态'
     }
+    Move-Item -LiteralPath $backupDir -Destination $installLeaf -ErrorAction Stop
     $oldExe = Join-Path $installLeaf $ExeName
-    if (Test-Path -LiteralPath $oldExe) {
-      try {
-        Start-Process -FilePath $oldExe -WorkingDirectory $installLeaf | Out-Null
-        Write-Log 'old version restarted'
-      } catch {
-        Write-Log ('restart old failed: ' + $_.Exception.Message.Trim())
-      }
+    if (-not (Test-Path -LiteralPath $oldExe -PathType Leaf)) { throw '未找到恢复后的程序' }
+    Write-Log 'rollback restored old version'
+    try {
+      Start-Process -FilePath $oldExe -WorkingDirectory $installLeaf | Out-Null
+      Write-Log 'old version restarted'
+    } catch {
+      Write-Log ('restart old failed: ' + $_.Exception.Message.Trim())
     }
     Remove-StageRoot
     Write-Result 'failed' 'apply' ($reason + '；已恢复旧版本 ' + $FromVersion)

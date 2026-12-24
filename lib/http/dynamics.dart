@@ -161,6 +161,17 @@ UnreadVideoStat _buildUnreadStat({
   );
 }
 
+/// 空页自动续拉和界面触底共用同一个游标规则。
+extension DynamicsPageCursor on DynamicsDataModel {
+  bool canLoadAfter(String? current) {
+    final next = offset;
+    return hasMore != false &&
+        next != null &&
+        next.isNotEmpty &&
+        next != current;
+  }
+}
+
 abstract final class DynamicsHttp {
   @pragma('vm:notify-debugger-on-exception')
   static Future<LoadingState<DynamicsDataModel>> followDynamic({
@@ -185,7 +196,7 @@ abstract final class DynamicsHttp {
           tempBannedList: tempBannedList,
         );
         // 空页自动续拉，最多 5 层：防止服务端 has_more 恒真、回空数组时无限递归
-        if (data.loadNext == true && depth < 5) {
+        if (data.loadNext == true && depth < 5 && data.canLoadAfter(offset)) {
           return await followDynamic(
             type: type,
             offset: data.offset,
@@ -361,7 +372,7 @@ abstract final class DynamicsHttp {
           type: type,
           tempBannedList: tempBannedList,
         );
-        if (data.loadNext == true && depth < 5) {
+        if (data.loadNext == true && depth < 5 && data.canLoadAfter(offset)) {
           return await spaceDynamic(
             hostMid: hostMid,
             offset: data.offset,

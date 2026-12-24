@@ -15,7 +15,7 @@
 ![GitHub last commit](https://img.shields.io/github/last-commit/weizihang129-bit/PiliPlus-max)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
-**Current version: `2.2.1.90` (versionCode 2026120790)** · upstream baseline `tag 2.2.1`
+**Current version: `2.2.1.91` (versionCode 2026120791)** · upstream baseline `tag 2.2.1`
 
 </div>
 
@@ -99,7 +99,7 @@ Five areas: blocking and filtering, dynamics notifications, ranking feeds, AI su
 ### Windows zip update
 
 - [x] Drop a project release zip anywhere on the app window (home, video page, settings, etc.) to start the update flow automatically: verify package integrity and version → extract to staging → quit, replace and relaunch; no need to open the settings page first
-- [x] Non-zip drops only show a hint and change nothing; corrupt, same-version or older packages are rejected with a reason and leave the app and user data untouched; failed replacement rolls back and stale staging folders are cleaned up automatically
+- [x] Non-zip drops only show a hint and change nothing; corrupt, same-version or older packages are rejected with a reason and leave the app and user data untouched; if replacement fails, the updater tries to restore the previous version. Starting with 2.2.1.91, it keeps a backup if the new process does not confirm its first frame
 - [x] The updater child process switches its working directory to the system temp folder so the old install folder is never locked as a current directory during backup; replacement retries for up to 20 seconds
 - [x] Update packages carry an RSA-3072 signed manifest (`update_manifest.json` + `update_manifest.sig`): the app verifies it with its embedded public key, rechecks every file's SHA-256 and the exe version, and rejects missing/forged signatures, mismatched manifests or old unsigned packages (2.2.1.82)
 
@@ -127,6 +127,11 @@ Five areas: blocking and filtering, dynamics notifications, ranking feeds, AI su
 - [x] Page-header / bottom-bar artwork is shown on phones in portrait (bottom navigation); on wide Windows desktop layouts with the side rail only the colour palette is applied
 
 ### Fixes
+
+- [x] Switching creators quickly keeps the newest feed and unread count. Pagination stops when the cursor stalls.
+- [x] Android mini player returns the playhead and episode details in a format Flutter can decode. A failed launch leaves the current player open.
+- [x] Windows restores the window on monitors to the left or above the primary display. Startup cleanup leaves neighboring folders alone.
+- [x] AI audio probes stop after receiving data. Downloads stop if the audio exceeds 50 MiB.
 
 - [x] Reply counts: the list `count` is always too high, so the detail page `root.count` is used and deleted replies are subtracted from the displayed number
 - [x] Pinned dynamics: the dynamics page and creator pages share one ordering implementation, so both behave the same
