@@ -7,6 +7,7 @@ import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/retry_interceptor.dart';
 import 'package:PiliPlus/http/user.dart';
+import 'package:PiliPlus/plugin/pl_player/android_vod_port.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/accounts/account_manager/account_mgr.dart';
@@ -118,6 +119,7 @@ class Request {
   static Timer? _networkChangeDebounce;
 
   static void _onConnectivityChanged(List<ConnectivityResult> result) {
+    if (Platform.isAndroid) AndroidVodPort.resetNetwork();
     if (listEquals(result, const [ConnectivityResult.none])) {
       return;
     }

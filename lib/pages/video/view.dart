@@ -47,6 +47,7 @@ import 'package:PiliPlus/pages/video/view_point/view.dart';
 import 'package:PiliPlus/pages/video/widgets/header_control.dart';
 import 'package:PiliPlus/pages/video/widgets/intro_layout.dart';
 import 'package:PiliPlus/pages/video/widgets/player_focus.dart';
+import 'package:PiliPlus/pages/video/widgets/startup_cover.dart';
 import 'package:PiliPlus/plugin/mini_window/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/utils/android/mini_window_channel.dart';
@@ -1551,6 +1552,47 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
         plPlayer(width: width, height: height),
 
+        if (Platform.isAndroid && !videoDetailController.isFileSource)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Obx(() {
+                final detail = videoDetailController;
+                if (!detail.autoPlay ||
+                    detail.plPlayerController.onlyPlayAudio.value) {
+                  return const SizedBox.shrink();
+                }
+                return StartupCover(
+                  key: ValueKey(detail.cid.value),
+                  firstFrame: detail.videoState.value
+                      ? plPlayerController
+                            ?.videoController
+                            ?.waitUntilFirstFrameRendered
+                      : null,
+                  builder: (context) => Obx(() {
+                    final cover = detail.cover.value;
+                    return Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        const ColoredBox(color: Colors.black),
+                        if (cover.isNotEmpty)
+                          NetworkImgLayer(
+                            type: .emote,
+                            quality: 60,
+                            src: cover,
+                            width: width,
+                            height: height,
+                            cacheWidth: true,
+                            getPlaceHolder: () => const SizedBox.shrink(),
+                          ),
+                        const ColoredBox(color: Color(0x44000000)),
+                        Center(child: Image.asset(Assets.loading)),
+                      ],
+                    );
+                  }),
+                );
+              }),
+            ),
+          ),
         Obx(() {
           if (!videoDetailController.autoPlay) {
             return Positioned.fill(

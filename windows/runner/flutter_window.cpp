@@ -10,6 +10,11 @@
 
 namespace {
 
+constexpr UINT_PTR kSurfaceTimer = 0x504C5352;
+// GUID_CONSOLE_DISPLAY_STATE (avoid an extra UUID library dependency).
+constexpr GUID kConsoleDisplay = {
+    0x6fe69556, 0x704a, 0x47a0, {0x8f, 0x24, 0xc2, 0x8d, 0x93, 0x6f, 0xda, 0x47}};
+
 std::wstring Utf16FromUtf8(const std::string& utf8) {
   if (utf8.empty()) {
     return std::wstring();
@@ -98,6 +103,8 @@ bool FlutterWindow::OnCreate() {
       });
 
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
+  display_notification_ = ::RegisterPowerSettingNotification(
+      GetHandle(), &kConsoleDisplay, DEVICE_NOTIFY_WINDOW_HANDLE);
 
   // flutter_controller_->engine()->SetNextFrameCallback([&]() {
   //   this->Show();
@@ -226,6 +233,14 @@ void FlutterWindow::OnTrayEvent(const char* event) {
 }
 
 void FlutterWindow::OnDestroy() {
+  if (display_notification_) {
+    ::UnregisterPowerSettingNotification(display_notification_);
+    display_notification_ = nullptr;
+  }
+  if (GetHandle()) {
+    ::KillTimer(GetHandle(), kSurfaceTimer);
+  }
+  surface_pending_ = false;
   if (tray_icon_) {
     tray_icon_->Destroy();
     tray_icon_.reset();
@@ -240,6 +255,41 @@ void FlutterWindow::OnDestroy() {
   }
 
   Win32Window::OnDestroy();
+}
+
+void FlutterWindow::QueueSurfaceRecovery(HWND hwnd) {
+  surface_pending_ = true;
+  if (!display_off_ && ::IsWindowVisible(hwnd) && !::IsIconic(hwnd)) {
+    // Collapse the burst of resume, display and restore messages into one.
+    ::SetTimer(hwnd, kSurfaceTimer, 450, nullptr);
+  }
+}
+
+void FlutterWindow::RecoverSurface(HWND hwnd) {
+  ::KillTimer(hwnd, kSurfaceTimer);
+  if (!surface_pending_ || display_off_ || !flutter_controller_ ||
+      ::IsIconic(hwnd) || !::IsWindowVisible(hwnd)) {
+    return;
+  }
+  const HWND view = flutter_controller_->view()->GetNativeWindow();
+  RECT bounds{};
+  if (!::GetClientRect(view, &bounds) || bounds.right < 2 || bounds.bottom < 2) {
+    return;
+  }
+  surface_pending_ = false;
+  // ForceRedraw alone schedules a frame on the old surface. A nonzero size
+  // change recreates the EGL surface. Only touch Flutter's child, never the
+  // parent window, its saved geometry, z-order, focus or playback session.
+  constexpr UINT flags = SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOZORDER;
+  if (::SetWindowPos(view, nullptr, 0, 0, bounds.right - 1, bounds.bottom, flags)) {
+    RECT client{};
+    if (::GetClientRect(hwnd, &client) && client.right > 0 && client.bottom > 0) {
+      ::SetWindowPos(view, nullptr, 0, 0, client.right, client.bottom, flags);
+    }
+  }
+  if (flutter_controller_) {
+    flutter_controller_->ForceRedraw();
+  }
 }
 
 LRESULT
@@ -261,6 +311,32 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       instance_channel_->InvokeMethod("activate", nullptr);
     }
     return 0;
+  }
+
+  if (message == WM_TIMER && wparam == kSurfaceTimer) {
+    RecoverSurface(hwnd);
+    return 0;
+  }
+  if (message == WM_POWERBROADCAST) {
+    if (wparam == PBT_APMRESUMEAUTOMATIC || wparam == PBT_APMRESUMESUSPEND) {
+      display_off_ = false;
+      QueueSurfaceRecovery(hwnd);
+    } else if (wparam == PBT_POWERSETTINGCHANGE && lparam) {
+      const auto* setting = reinterpret_cast<const POWERBROADCAST_SETTING*>(lparam);
+      if (IsEqualGUID(setting->PowerSetting, kConsoleDisplay) &&
+          setting->DataLength == sizeof(DWORD)) {
+        const bool was_off = display_off_;
+        display_off_ = setting->Data[0] == 0;
+        if (was_off && !display_off_) {
+          QueueSurfaceRecovery(hwnd);
+        }
+      }
+    }
+  } else if (message == WM_DISPLAYCHANGE ||
+             (surface_pending_ && ((message == WM_SHOWWINDOW && wparam) ||
+               (message == WM_SIZE && wparam != SIZE_MINIMIZED) ||
+               message == WM_SETFOCUS))) {
+    QueueSurfaceRecovery(hwnd);
   }
 
   // Give Flutter, including plugins, an opportunity to handle window messages.

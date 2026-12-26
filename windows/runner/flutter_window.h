@@ -29,6 +29,12 @@ class FlutterWindow : public Win32Window {
   void OnDropFiles(const std::vector<std::wstring>& paths) override;
 
  private:
+  void QueueSurfaceRecovery(HWND hwnd);
+  void RecoverSurface(HWND hwnd);
+  HPOWERNOTIFY display_notification_ = nullptr;
+  bool display_off_ = false;
+  bool surface_pending_ = false;
+
   void HandleTrayMethodCall(
       const flutter::MethodCall<flutter::EncodableValue>& call,
       std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);

@@ -51,6 +51,7 @@ import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/data_source.dart';
 import 'package:PiliPlus/plugin/pl_player/models/heart_beat_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
+import 'package:PiliPlus/plugin/pl_player/playback_recovery.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/connectivity_utils.dart';
@@ -763,6 +764,59 @@ class VideoDetailController extends GetxController
     return null;
   }
 
+  // Bind retries to this page and exact rendition, without rewriting CDN settings.
+  int _sourceGeneration = 0;
+
+  RecoverySource? _recoverySource() {
+    final generation = ++_sourceGeneration;
+    if (!(Platform.isAndroid || Platform.isWindows) ||
+        isFileSource ||
+        data.dash == null ||
+        videoUrl == null) {
+      return null;
+    }
+    final sourceCid = cid.value;
+    final video = firstVideo;
+    final audio = data.dash?.audio?.firstWhereOrNull(
+      (item) =>
+          item.playUrls.contains(audioUrl) || item.id == currentAudioQa?.code,
+    );
+    if (audioUrl?.isNotEmpty == true && audio == null) return null;
+    bool active() =>
+        !isClosed && generation == _sourceGeneration && cid.value == sourceCid;
+    StreamOptions streams(VideoItem v, AudioItem? a) => (
+      video: v.playUrls.toList(),
+      audio: a?.playUrls.toList() ?? const <String>[],
+    );
+    return (
+      options: streams(video, audio),
+      active: active,
+      refresh: () async {
+        if (!active()) return null;
+        final result = await _getVideoUrl(video.id);
+        if (!active()) return null;
+        if (result case Success(:final response)) {
+          final dash = response.dash;
+          final v = dash?.video?.firstWhereOrNull(
+            (item) => item.id == video.id && item.codecs == video.codecs,
+          );
+          if (v == null) return null;
+          final a = dash?.audio?.firstWhereOrNull(
+            (item) => item.id == audio?.id,
+          );
+          if (audio != null && a == null) return null;
+          return streams(v, a);
+        }
+        return null;
+      },
+      selected: (StreamPair pair) {
+        if (!active()) return;
+        videoUrl = pair.video;
+        audioUrl = pair.audio;
+      },
+    );
+  }
+
   Future<void> playerInit({
     bool? autoplay,
     bool autoFullScreenFlag = false,
@@ -782,6 +836,7 @@ class VideoDetailController extends GetxController
               videoSource: videoUrl!,
               audioSource: audioUrl,
             ),
+      recovery: _recoverySource(),
       seekTo: seek,
       duration: data.timeLength == null
           ? null
@@ -877,6 +932,7 @@ class VideoDetailController extends GetxController
       return;
     }
     isQuerying = true;
+    _sourceGeneration++;
     try {
       await _queryVideoUrl(fromReset, autoFullScreenFlag);
     } finally {
@@ -1300,6 +1356,7 @@ class VideoDetailController extends GetxController
 
   @override
   void onClose() {
+    _sourceGeneration++;
     cid.close();
     if (isFileSource) {
       cacheLocalProgress();
@@ -1317,6 +1374,7 @@ class VideoDetailController extends GetxController
   }
 
   void onReset({bool isStein = false}) {
+    _sourceGeneration++;
     if (isFileSource) {
       cacheLocalProgress();
     }

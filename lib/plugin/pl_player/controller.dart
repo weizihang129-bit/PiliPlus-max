@@ -20,6 +20,7 @@ import 'package:PiliPlus/models/common/ban_word_store.dart';
 import 'package:PiliPlus/pages/danmaku/danmaku_model.dart';
 import 'package:PiliPlus/pages/sponsor_block/block_mixin.dart';
 import 'package:PiliPlus/plugin/pl_player/models/data_source.dart';
+import 'package:PiliPlus/plugin/pl_player/android_vod_port.dart';
 import 'package:PiliPlus/plugin/pl_player/models/data_status.dart';
 import 'package:PiliPlus/plugin/pl_player/models/double_tap_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/duration.dart';
@@ -28,8 +29,10 @@ import 'package:PiliPlus/plugin/pl_player/models/heart_beat_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
+import 'package:PiliPlus/plugin/pl_player/playback_recovery.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
+import 'package:PiliPlus/plugin/pl_player/windows_vod_range.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
@@ -725,6 +728,71 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }
 
   bool _processing = false;
+  PlaybackRecovery? _recovery;
+  bool _wantsPlayback = false;
+  Timer? _retryTimer;
+  int _loadId = 0;
+
+  void _detachRecovery() {
+    _loadId++;
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _recovery?.dispose();
+    _recovery = null;
+    _wantsPlayback = false;
+  }
+
+  void _attachRecovery(
+    RecoverySource source,
+    Duration? start,
+    Volume? volume,
+    int? rotate,
+  ) {
+    final player = _videoPlayerController!;
+    final loadId = _loadId;
+    bool active() =>
+        loadId == _loadId &&
+        source.active() &&
+        _videoPlayerController == player &&
+        _playerCount > 0 &&
+        !isLive;
+    _recovery = PlaybackRecovery(
+      current: (video: dataSource.videoSource, audio: dataSource.audioSource),
+      options: source.options,
+      isCurrent: active,
+      eligible: () =>
+          _wantsPlayback &&
+          !isSeeking.value &&
+          !onlyPlayAudio.value &&
+          !player.state.completed &&
+          !_processing,
+      buffering: () => isBuffering.value,
+      position: () => player.state.position,
+      refresh: source.refresh,
+      reopen: (pair, at) async {
+        final next = NetworkSource(
+          videoSource: pair.video,
+          audioSource: pair.audio,
+        );
+        final media = _buildMedia(
+          next,
+          at == Duration.zero ? null : at,
+          volume,
+          rotate,
+        );
+        dataSource = next;
+        source.selected(pair);
+        await player.open(media, play: true);
+        if (active() && _wantsPlayback && player.state.rate != playbackSpeed) {
+          await player.setRate(playbackSpeed);
+        }
+      },
+      onEvent: (step) =>
+          debugPrint('VOD recovery: $step at ${position.value}s'),
+      onFailure: () => SmartDialog.showToast('当前线路播放失败，请重载视频或切换 CDN'),
+    )..seek(start ?? Duration.zero);
+  }
+
   bool get processing => _processing;
 
   // offline
@@ -733,6 +801,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   // 初始化资源
   Future<void> setDataSource(
     DataSource dataSource, {
+    RecoverySource? recovery,
     bool isLive = false,
     bool autoplay = true,
     // 初始化播放位置
@@ -757,6 +826,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     bool autoFullScreenFlag = false,
     int? rotate,
   }) async {
+    _detachRecovery();
+    final loadId = _loadId;
     try {
       _processing = true;
       this.isLive = isLive;
@@ -789,7 +860,37 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         return;
       }
       // 配置Player 音轨、字幕等等
-      await _createVideoController(dataSource, seekTo, volume, rotate);
+      if (loadId != _loadId) return;
+      // A stalled native open may never reach the playback watchdog. Check
+      // only this Android DASH route before asking mpv to open either track.
+      if (Platform.isAndroid &&
+          !isLive &&
+          dataSource is NetworkSource &&
+          recovery != null) {
+        final pair = (
+          video: dataSource.videoSource,
+          audio: dataSource.audioSource,
+        );
+        if (AndroidVodPort.applies(pair)) {
+          bool active() =>
+              loadId == _loadId && _playerCount > 0 && recovery.active();
+          final resolved = await AndroidVodPort.resolve(pair, active: active);
+          if (!active()) return;
+          if (resolved != pair) {
+            this.dataSource = NetworkSource(
+              videoSource: resolved.video,
+              audioSource: resolved.audio,
+            );
+            recovery.selected(resolved);
+            debugPrint(
+              'VOD recovery: verified same-host TLS fallback '
+              'video=${resolved.video != pair.video} audio=${resolved.audio != pair.audio}',
+            );
+          }
+        }
+      }
+      await _createVideoController(this.dataSource, seekTo, volume, rotate);
+      if (loadId != _loadId && _playerCount > 0) return;
 
       if (_playerCount == 0) {
         _removeListeners();
@@ -803,21 +904,26 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       position.value = buffered.value = seekTo?.inSeconds ?? 0;
 
       dataStatus.value = .loaded;
+      if (recovery != null && recovery.active()) {
+        _attachRecovery(recovery, seekTo, volume, rotate);
+      }
 
       if (autoFullScreenFlag && autoEnterFullScreen) {
         triggerFullScreen(status: true);
       }
 
       await _initializePlayer();
+      if (loadId != _loadId) return;
       onInit?.call();
     } catch (err, stackTrace) {
+      if (loadId != _loadId) return;
       dataStatus.value = DataStatus.error;
       if (kDebugMode) {
         debugPrint(stackTrace.toString());
         debugPrint('plPlayer err:  $err');
       }
     } finally {
-      _processing = false;
+      if (loadId == _loadId) _processing = false;
     }
   }
 
@@ -951,6 +1057,18 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       }
     }
 
+    await player.open(
+      _buildMedia(dataSource, seekTo, volume, rotate),
+      play: false,
+    );
+  }
+
+  Media _buildMedia(
+    DataSource dataSource,
+    Duration? seekTo,
+    Volume? volume,
+    int? rotate,
+  ) {
     final Map<String, String> extras = {
       if (dataSource is FileSource)
         'cache': 'no'
@@ -958,6 +1076,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         ...liveBuffer
       else
         ...buffer,
+      if (Platform.isWindows && !isLive && dataSource is NetworkSource)
+        ...windowsVodRangeOptions(
+          video: onlyPlayAudio.value ? null : dataSource.videoSource,
+          audio: dataSource.audioSource,
+        ),
       'video-rotate': ?rotate?.toString(),
     };
 
@@ -980,14 +1103,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
 
     assert(!isLive || seekTo == null);
-    await player.open(
-      Media(
-        video,
-        start: seekTo,
-        extras: extras.isEmpty ? null : extras,
-      ),
-      play: false,
-    );
+    return Media(video, start: seekTo, extras: extras.isEmpty ? null : extras);
   }
 
   Future<void>? refreshPlayer() {
@@ -1096,6 +1212,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       ///completed
       stream.completed.listen((bool completed) {
         if (completed) {
+          _wantsPlayback = false;
+          _recovery?.cancel();
           playerStatus = .completed;
           _startWakeLockTimer();
 
@@ -1109,6 +1227,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
       /// position
       stream.position.listen((Duration position) {
+        _recovery?.progress(position);
         final posInSeconds = position.inSeconds;
 
         if (posInSeconds != this.position.value) {
@@ -1134,6 +1253,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       }),
       stream.buffering.listen((bool buffering) {
         isBuffering.value = buffering;
+        if (buffering && _wantsPlayback) _recovery?.watch();
         if (!playerStatus.isCompleted) {
           _stopWakeLockTimer();
           _updatePlaybackState();
@@ -1143,11 +1263,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         stream.log.listen(((PlayerLog log) {
           if (log.level == 'error' || log.level == 'fatal') {
             Utils.reportError(
-              '${log.level}: ${log.prefix}: ${log.text}\n${player.state.playlist}',
+              'Player ${log.level}: ${log.prefix}',
               null,
             );
           } else {
-            debugPrint(log.toString());
+            debugPrint('Player ${log.level}: ${log.prefix}');
           }
         })),
       stream.error.listen((String event) {
@@ -1159,7 +1279,12 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           if (event.startsWith('tcp: ffurl_read returned ') ||
               event.startsWith("Failed to open https://") ||
               event.startsWith("Can not open external file https://")) {
-            Timer(const Duration(milliseconds: 3000), refreshPlayer);
+            if (_retryTimer?.isActive != true) {
+              final loadId = _loadId;
+              _retryTimer = Timer(const Duration(seconds: 3), () {
+                if (loadId == _loadId && isLive) refreshPlayer();
+              });
+            }
           }
           return;
         }
@@ -1168,10 +1293,16 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
             //tcp: ffurl_read returned 0xdfb9b0bb
             //tcp: ffurl_read returned 0xffffff99
             event.startsWith('tcp: ffurl_read returned ')) {
+          if (_recovery != null) {
+            if (_wantsPlayback) _recovery!.watch(error: true);
+            return;
+          }
+          final loadId = _loadId;
           EasyThrottle.throttle(
             'controllerStream.error.listen',
             const Duration(milliseconds: 10000),
-            () => Timer(const Duration(milliseconds: 3000), () {
+            () => _retryTimer = Timer(const Duration(milliseconds: 3000), () {
+              if (loadId != _loadId || !_wantsPlayback) return;
               // if (kDebugMode) {
               //   debugPrint("isBuffering.value: ${isBuffering.value}");
               // }
@@ -1197,7 +1328,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
             return;
           }
           if (!kDebugMode) {
-            Utils.reportError('$event\n${player.state.playlist}');
+            // Native errors may include signed CDN URLs. Never send the playlist.
+            final category = event.startsWith('http') || event.startsWith('tls')
+                ? 'transport'
+                : 'native';
+            Utils.reportError('Playback error ($category)');
           }
           // SmartDialog.showToast('视频加载错误, $event');
         }
@@ -1215,12 +1350,14 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   /// 跳转至指定位置
   Future<void> seekTo(Duration position) async {
     if (_playerCount == 0) return;
+    _recovery?.seek(position);
 
     _heartDuration = position.inSeconds;
 
     danmakuController?.clear();
     try {
       await _videoPlayerController?.seek(position);
+      if (_wantsPlayback && isBuffering.value) _recovery?.watch();
       _updateIOSPip(position);
     } catch (e) {
       if (kDebugMode) debugPrint('seek failed: $e');
@@ -1258,6 +1395,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       await seekTo(Duration.zero);
     }
 
+    _wantsPlayback = true;
+    _recovery?.watch();
     await _videoPlayerController?.play();
 
     audioSessionHandler?.setActive(true);
@@ -1267,6 +1406,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   /// 暂停播放
   Future<void> pause({bool notify = true, bool isInterrupt = false}) async {
+    _wantsPlayback = false;
+    _recovery?.cancel();
+    _retryTimer?.cancel();
     await _videoPlayerController?.pause();
     playerStatus = .paused;
 
@@ -1685,6 +1827,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
 
     _playerCount = 0;
+    _detachRecovery();
     if (removeSafeArea) {
       showSystemBar();
     }
