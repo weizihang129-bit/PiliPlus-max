@@ -52,6 +52,7 @@ import 'package:PiliPlus/plugin/mini_window/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/utils/android/mini_window_channel.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/plugin/pl_player/models/data_status.dart';
 import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
@@ -62,6 +63,7 @@ import 'package:PiliPlus/services/shutdown_timer_service.dart'
     show shutdownTimerService;
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
+import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
@@ -73,6 +75,7 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
+import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, clampDouble;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -1552,41 +1555,56 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
         plPlayer(width: width, height: height),
 
-        if (Platform.isAndroid && !videoDetailController.isFileSource)
+        if ((Platform.isAndroid || Platform.isWindows) &&
+            !videoDetailController.isFileSource)
           Positioned.fill(
             child: IgnorePointer(
               child: Obx(() {
                 final detail = videoDetailController;
+                final player = detail.plPlayerController;
                 if (!detail.autoPlay ||
-                    detail.plPlayerController.onlyPlayAudio.value) {
+                    player.onlyPlayAudio.value ||
+                    player.dataStatus.value == DataStatus.error) {
                   return const SizedBox.shrink();
                 }
+                final cid = detail.cid.value;
+                final source = detail.startupSource.value;
+                final attached =
+                    detail.videoState.value &&
+                    source?.cid == cid &&
+                    player.cid == cid;
+                final native = attached ? player.videoPlayerController : null;
                 return StartupCover(
-                  key: ValueKey(detail.cid.value),
-                  firstFrame: detail.videoState.value
-                      ? plPlayerController
-                            ?.videoController
-                            ?.waitUntilFirstFrameRendered
+                  key: ValueKey(cid),
+                  firstFrame: attached ? source?.frame : null,
+                  progress: Platform.isWindows || source?.reused == true
+                      ? native?.stream.position
                       : null,
+                  hasPicture: () =>
+                      native != null &&
+                      native.state.playing &&
+                      !player.isBuffering.value &&
+                      native.state.width > 0 &&
+                      native.state.height > 0,
                   builder: (context) => Obx(() {
                     final cover = detail.cover.value;
-                    return Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        const ColoredBox(color: Colors.black),
-                        if (cover.isNotEmpty)
-                          NetworkImgLayer(
-                            type: .emote,
-                            quality: 60,
-                            src: cover,
-                            width: width,
-                            height: height,
-                            cacheWidth: true,
-                            getPlaceHolder: () => const SizedBox.shrink(),
-                          ),
-                        const ColoredBox(color: Color(0x44000000)),
-                        Center(child: Image.asset(Assets.loading)),
-                      ],
+                    return ColoredBox(
+                      color: const Color(0xFF202126),
+                      child: cover.isEmpty
+                          ? const SizedBox.expand()
+                          : CachedNetworkImage(
+                              key: ValueKey(cover),
+                              imageUrl: ImageUtils.thumbnailUrl(cover, 60),
+                              width: width,
+                              height: height,
+                              memCacheWidth: width.cacheSize(context),
+                              fit: BoxFit.cover,
+                              fadeInDuration: Duration.zero,
+                              fadeOutDuration: Duration.zero,
+                              placeholder: (_, _) => const SizedBox.expand(),
+                              errorBuilder: (_, _, _) =>
+                                  const SizedBox.expand(),
+                            ),
                     );
                   }),
                 );

@@ -127,6 +127,7 @@ class VideoDetailController extends GetxController
   // 请求返回的视频信息
   late PlayUrlModel data;
   final RxBool videoState = false.obs;
+  final startupSource = Rxn<({int cid, bool reused, Future<void> frame})>();
 
   /// 播放器配置 画质 音质 解码格式
   final Rxn<VideoQuality> currentVideoQa = Rxn<VideoQuality>();
@@ -821,6 +822,8 @@ class VideoDetailController extends GetxController
     bool? autoplay,
     bool autoFullScreenFlag = false,
   }) async {
+    final sourceCid = cid.value;
+    final reused = plPlayerController.videoController != null;
     Duration? seek = defaultST ?? playedTime;
     if (seek == .zero) seek = null;
     seek ??= getFirstSegment();
@@ -851,6 +854,20 @@ class VideoDetailController extends GetxController
       pgcType: isUgc ? null : pgcType,
       videoType: videoType,
       onInit: () {
+        if ((Platform.isAndroid || Platform.isWindows) &&
+            !isFileSource &&
+            !isClosed &&
+            sourceCid == cid.value) {
+          final frame =
+              plPlayerController.videoController?.waitUntilFirstFrameRendered;
+          if (frame != null) {
+            startupSource.value = (
+              cid: sourceCid,
+              reused: reused,
+              frame: frame,
+            );
+          }
+        }
         videoState.value = true;
         setSubtitle(vttSubtitlesIndex.value);
       },
@@ -908,12 +925,15 @@ class VideoDetailController extends GetxController
     );
   }
 
-  Future<void> _supplementVideoQualities() async {
-    final quality = data.missingVideoQualityBelowHighest;
-    if (quality == -1) return;
+  Future<void> _supplementVideoQualities(
+    PlayUrlModel target,
+    int quality,
+  ) async {
+    final sourceCid = cid.value;
     final result = await _getVideoUrl(quality);
+    if (isClosed || sourceCid != cid.value || !identical(target, data)) return;
     if (result case Success(:final response)) {
-      data.dash!.video!.merge(response.dash?.video);
+      target.dash?.video?.merge(response.dash?.video);
     }
   }
 
@@ -963,7 +983,25 @@ class VideoDetailController extends GetxController
 
     if (result case Success(:final response)) {
       data = response;
-      if (data.dash != null) await _supplementVideoQualities();
+      if (response.dash != null) {
+        final missing = response.missingVideoQualityBelowHighest;
+        if (missing != -1) {
+          final supplement = _supplementVideoQualities(response, missing);
+          if ((Platform.isAndroid || Platform.isWindows) &&
+              response.canStartWithoutSupplement(
+                plPlayerController.cacheVideoQa,
+              )) {
+            // Other qualities are optional once this rendition is available.
+            unawaited(
+              supplement.catchError((Object _) {
+                if (kDebugMode) debugPrint('Optional quality request failed');
+              }),
+            );
+          } else {
+            await supplement;
+          }
+        }
+      }
 
       languages.value = data.language?.items;
       currLang.value = data.curLanguage;

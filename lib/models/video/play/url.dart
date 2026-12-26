@@ -57,6 +57,24 @@ class PlayUrlModel {
   Language? language;
   List<SegmentItemModel>? clipInfoList;
 
+  // Only skip the wait when filling lower quality gaps cannot change the
+  // selected resolution. Never substitute a lower rendition for a missing one.
+  bool canStartWithoutSupplement(int? preferred) {
+    final tracks = dash?.video;
+    if (preferred == null || tracks == null || tracks.isEmpty) return false;
+    final highest = tracks.first.id;
+    final target = min(preferred, highest);
+    if (target != highest && acceptQuality?.contains(target) != true) {
+      return false;
+    }
+    return tracks.any(
+      (v) =>
+          v.id == target &&
+          v.codecs?.isNotEmpty == true &&
+          v.playUrls.isNotEmpty,
+    );
+  }
+
   @pragma('vm:notify-debugger-on-exception')
   int get missingVideoQualityBelowHighest {
     int best = -1;
