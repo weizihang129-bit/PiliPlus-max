@@ -30,6 +30,40 @@ void main() {
     );
   });
 
+  test('notifications compare only the first three numeric segments', () {
+    const installed = '2.2.2.98';
+    for (final tag in [
+      '2.2.2-pre',
+      '2.2.2',
+      'v2.2.2',
+      '2.2.2.100',
+      '2.2.1',
+      '2.1.99',
+    ]) {
+      expect(
+        UpstreamRelease(tag, '').hasNewerPrefixThan(installed),
+        isFalse,
+        reason: tag,
+      );
+    }
+    for (final tag in ['2.2.3-pre', '2.2.3', '2.10.0', '3.0.0']) {
+      expect(
+        UpstreamRelease(tag, '').hasNewerPrefixThan(installed),
+        isTrue,
+        reason: tag,
+      );
+    }
+    expect(
+      const UpstreamRelease('2.2.2-pre', '').hasNewerPrefixThan('2.2.1.97'),
+      isTrue,
+    );
+    expect(
+      () =>
+          const UpstreamRelease('2.2.2-pre', '').hasNewerPrefixThan('SNAPSHOT'),
+      throwsFormatException,
+    );
+  });
+
   test('API error object or empty list does not become up to date', () {
     expect(
       () => UpstreamRelease.fromApi({'message': 'rate limit'}),

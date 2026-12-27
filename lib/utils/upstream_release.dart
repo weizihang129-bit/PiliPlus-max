@@ -53,6 +53,25 @@ final class UpstreamRelease {
 
   bool isNewerThan(String baseline) => compareTags(tag, baseline) > 0;
 
+  /// Notification follows the numeric upstream prefix of the installed fork.
+  /// A local build suffix and an upstream pre-release suffix are not updates.
+  bool hasNewerPrefixThan(String installedVersion) {
+    final upstream = _versionPattern.firstMatch(tag);
+    final installed = _versionPattern.firstMatch(installedVersion);
+    if (upstream == null || installed == null) {
+      throw const FormatException('Invalid version prefix');
+    }
+    final a = upstream.group(1)!.split('.').map(int.parse).toList();
+    final b = installed.group(1)!.split('.').map(int.parse).toList();
+    for (var i = 0; i < 3; i++) {
+      final result = (i < a.length ? a[i] : 0).compareTo(
+        i < b.length ? b[i] : 0,
+      );
+      if (result != 0) return result > 0;
+    }
+    return false;
+  }
+
   static UpstreamRelease _latest(Iterable<UpstreamRelease> releases) {
     UpstreamRelease? latest;
     for (final release in releases) {

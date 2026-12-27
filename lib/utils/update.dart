@@ -100,8 +100,8 @@ abstract final class Update {
     try {
       final release = await _latestRelease();
       final manual = _manualRequested;
-      if (!release.isNewerThan(integratedUpstreamTag)) {
-        if (manual) SmartDialog.showToast('上游暂无新版本（${release.tag}）');
+      if (!release.hasNewerPrefixThan(BuildConfig.versionName)) {
+        if (manual) SmartDialog.showToast('已是最新上游版本（${release.tag}）');
         return;
       }
       if (!manual && (!Pref.autoUpdate || _lastAutoNotified == release.tag)) {
