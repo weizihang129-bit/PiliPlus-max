@@ -15,7 +15,8 @@ import 'package:material_ui/material_ui.dart';
 final List<SettingsModel> aiSettings = [
   const SwitchModel(
     title: '启用本地 AI 总结',
-    subtitle: '官方没有总结时，用你自己配置的模型生成。'
+    subtitle:
+        '官方没有总结时，用你自己配置的模型生成。'
         '会先复用官方内嵌字幕，其次读视频字幕轨，都没有才转写音频。'
         '默认关闭；关闭时行为与之前完全一致。',
     leading: Icon(Icons.auto_awesome_outlined),
@@ -120,9 +121,9 @@ final List<SettingsModel> aiSettings = [
     title: '清除本地生成的总结',
     getSubtitle: () => '当前缓存 ${AiSummaryService.cacheCount} 条',
     onTap: (context, setState) async {
-      await AiSummaryService.clearCache();
-      setState();
-      SmartDialog.showToast('已清除');
+      final cleared = await AiSummaryService.clearCache();
+      if (context.mounted) setState();
+      SmartDialog.showToast(cleared ? '已清除' : '未能清除全部总结，请重试');
     },
   ),
 ];

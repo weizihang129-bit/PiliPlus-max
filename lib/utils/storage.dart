@@ -10,6 +10,7 @@ import 'package:PiliPlus/utils/accounts/account_type_adapter.dart';
 import 'package:PiliPlus/utils/accounts/cookie_jar_adapter.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/set_int_adapter.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:hive_ce/hive.dart';
@@ -77,23 +78,70 @@ abstract final class GStorage {
     }
   }
 
+  // 连接参数只留在本机。旧备份也不能把现有密钥指向另一个服务地址。
+  static const _localOnly = {
+    SettingBoxKey.aiSummaryApiKey,
+    SettingBoxKey.aiSummaryBaseUrl,
+    SettingBoxKey.webdavPassword,
+    SettingBoxKey.webdavUri,
+    SettingBoxKey.webdavUsername,
+    SettingBoxKey.webdavDirectory,
+  };
+
+  static Map _portable(Map values) =>
+      Map.of(values)..removeWhere((key, _) => _localOnly.contains(key));
+
   static String exportAllSettings() {
     return Utils.jsonEncoder.convert({
-      setting.name: setting.toMap(),
-      video.name: video.toMap(),
+      setting.name: _portable(setting.toMap()),
+      video.name: _portable(video.toMap()),
     });
   }
 
   static Future<void> importAllSettings(String data) =>
       importAllJsonSettings(jsonDecode(data));
 
-  static Future<List<void>> importAllJsonSettings(
+  static bool _restoring = false;
+
+  static Future<void> importAllJsonSettings(
     Map<String, dynamic> map,
-  ) {
-    return Future.wait([
-      setting.clear().then((_) => setting.putAll(map[setting.name])),
-      video.clear().then((_) => video.putAll(map[video.name])),
-    ]);
+  ) async {
+    if (_restoring) throw StateError('正在恢复设置，请稍后再试');
+    final settings = map[setting.name];
+    final playback = map[video.name];
+    if (settings is! Map || playback is! Map) {
+      throw const FormatException('设置数据不完整，未更改本机设置');
+    }
+    final before = _portable(setting.toMap());
+    final beforeVideo = _portable(video.toMap());
+    // 不清空整个 Box，保留本机连接信息，并先写入再移除过期项。
+    Future<void> replace(Box box, Map values) async {
+      await box.putAll(values);
+      final stale = box.keys
+          .where(
+            (key) => !_localOnly.contains(key) && !values.containsKey(key),
+          )
+          .toList();
+      if (stale.isNotEmpty) await box.deleteAll(stale);
+    }
+
+    _restoring = true;
+    try {
+      await replace(setting, _portable(settings));
+      await replace(video, _portable(playback));
+    } catch (_) {
+      try {
+        await Future.wait([
+          replace(setting, before),
+          replace(video, beforeVideo),
+        ]);
+      } catch (_) {
+        throw StateError('设置恢复失败，未能完整回滚，请检查存储空间');
+      }
+      throw StateError('设置恢复失败，已还原本机设置');
+    } finally {
+      _restoring = false;
+    }
   }
 
   static void regAdapter() {

@@ -38,16 +38,13 @@ import 'package:PiliPlus/pages/video/widgets/header_control.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/bottom_control_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/data_status.dart';
-import 'package:PiliPlus/plugin/pl_player/models/double_tap_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliPlus/plugin/pl_player/models/gesture_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
 import 'package:PiliPlus/plugin/mini_window/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/app_bar_ani.dart';
-import 'package:PiliPlus/plugin/pl_player/widgets/backward_seek.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/bottom_control.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/common_btn.dart';
-import 'package:PiliPlus/plugin/pl_player/widgets/forward_seek.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/mpv_convert_webp.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/play_pause_btn.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/speed_panel.dart';
@@ -417,6 +414,12 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   }
 
   LocalHistoryEntry? _speedEntry;
+  final _speedMenuKey = GlobalKey<PopupMenuButtonState<double>>();
+  // 竖屏详情页中的视频区域通常仍是横向的，按屏幕方向选择菜单。
+  bool get _portraitSpeedMenu =>
+      Platform.isAndroid &&
+      MediaQuery.orientationOf(context) == Orientation.portrait;
+
   double? _nextRate;
   bool _changingRate = false;
 
@@ -480,6 +483,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     final anySeason = isSeason || isPart || isPgc || isPlayAll;
     final isFullScreen = this.isFullScreen;
     final double widgetWidth = isLandscape && isFullScreen ? 42 : 35;
+    final portraitSpeedMenu = _portraitSpeedMenu;
 
     Widget progressWidget(
       BottomControlType bottomControl,
@@ -804,7 +808,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       ),
 
       /// 播放速度
-      BottomControlType.speed when Platform.isAndroid || Platform.isWindows =>
+      BottomControlType.speed
+          when Platform.isWindows ||
+              (Platform.isAndroid && !portraitSpeedMenu) =>
         Obx(
           () => InkWell(
             onTap: _openSpeed,
@@ -826,36 +832,20 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
           ),
         ),
       BottomControlType.speed => Obx(
-        () => PopupMenuButton<double>(
-          tooltip: '倍速',
-          requestFocus: false,
-          initialValue: plPlayerController.playbackSpeed,
-          color: Colors.black.withValues(alpha: 0.8),
-          itemBuilder: (context) {
-            return plPlayerController.speedList
-                .map(
-                  (double speed) => PopupMenuItem<double>(
-                    height: 35,
-                    padding: const EdgeInsets.only(left: 30),
-                    value: speed,
-                    onTap: () => plPlayerController.setPlaybackSpeed(speed),
-                    child: Text(
-                      "${speed}X",
-                      style: const TextStyle(color: Colors.white, fontSize: 13),
-                      semanticsLabel: "$speed倍速",
-                    ),
-                  ),
-                )
-                .toList();
-          },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Text(
-              "${plPlayerController.playbackSpeed}X",
-              style: const TextStyle(color: Colors.white, fontSize: 13),
-              semanticsLabel: "${plPlayerController.playbackSpeed}倍速",
-            ),
-          ),
+        () => SpeedMenuButton(
+          menuKey: portraitSpeedMenu ? _speedMenuKey : null,
+          current: plPlayerController.playbackSpeed,
+          presets: plPlayerController.speedList,
+          onChange: portraitSpeedMenu
+              ? _changeRate
+              : plPlayerController.setPlaybackSpeed,
+          onCustom: portraitSpeedMenu
+              ? () {
+                  if (!mounted || plPlayerController.isCloseAll) return;
+                  plPlayerController.controls = true;
+                  _openSpeed();
+                }
+              : null,
         ),
       ),
 
@@ -1197,23 +1187,6 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     _gestureType = null;
   }
 
-  void onDoubleTapDownMobile(TapDownDetails details) {
-    if (plPlayerController.isLive || plPlayerController.controlsLock.value) {
-      return;
-    }
-    final double tapPosition = details.localPosition.dx;
-    final double sectionWidth = maxWidth / 4;
-    DoubleTapType type;
-    if (tapPosition < sectionWidth) {
-      type = DoubleTapType.left;
-    } else if (tapPosition < sectionWidth * 3) {
-      type = DoubleTapType.center;
-    } else {
-      type = DoubleTapType.right;
-    }
-    plPlayerController.doubleTapFuc(type);
-  }
-
   void _onTapUp(TapUpDetails details) {
     switch (details.kind) {
       case ui.PointerDeviceKind.mouse when PlatformUtils.isDesktop:
@@ -1257,7 +1230,10 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       case ui.PointerDeviceKind.mouse when PlatformUtils.isDesktop:
         plPlayerController.triggerFullScreen(status: !isFullScreen);
       default:
-        onDoubleTapDownMobile(details);
+        if (!plPlayerController.isLive &&
+            !plPlayerController.controlsLock.value) {
+          plPlayerController.onDoubleTapCenter();
+        }
     }
   }
 
@@ -2005,63 +1981,6 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
           }
         }),
 
-        /// 点击 快进/快退
-        if (!isLive)
-          Obx(() {
-            final mountSeekBackwardButton =
-                plPlayerController.mountSeekBackwardButton.value;
-            final mountSeekForwardButton =
-                plPlayerController.mountSeekForwardButton.value;
-            return mountSeekBackwardButton || mountSeekForwardButton
-                ? Positioned.fill(
-                    child: Row(
-                      children: [
-                        if (mountSeekBackwardButton)
-                          Expanded(
-                            child: TweenAnimationBuilder<double>(
-                              tween: Tween<double>(begin: 0.0, end: 1.0),
-                              duration: const Duration(milliseconds: 500),
-                              builder: (context, value, child) => Opacity(
-                                opacity: value,
-                                child: child,
-                              ),
-                              child: BackwardSeekIndicator(
-                                duration:
-                                    plPlayerController.fastForBackwardDuration,
-                                onSubmitted: (Duration value) {
-                                  plPlayerController
-                                    ..mountSeekBackwardButton.value = false
-                                    ..onBackward(value);
-                                },
-                              ),
-                            ),
-                          ),
-                        const Spacer(flex: 2),
-                        if (mountSeekForwardButton)
-                          Expanded(
-                            child: TweenAnimationBuilder<double>(
-                              tween: Tween<double>(begin: 0.0, end: 1.0),
-                              duration: const Duration(milliseconds: 500),
-                              builder: (context, value, child) => Opacity(
-                                opacity: value,
-                                child: child,
-                              ),
-                              child: ForwardSeekIndicator(
-                                duration:
-                                    plPlayerController.fastForBackwardDuration,
-                                onSubmitted: (Duration value) {
-                                  plPlayerController
-                                    ..mountSeekForwardButton.value = false
-                                    ..onForward(value);
-                                },
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  )
-                : const SizedBox.shrink();
-          }),
         if (_speedEntry case final entry?)
           Positioned.fill(
             child: CallbackShortcuts(
@@ -2101,6 +2020,13 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                                   : colorScheme.primary,
                               onChange: _changeRate,
                               onClose: entry.remove,
+                              onBackToMenu: _portraitSpeedMenu
+                                  ? () {
+                                      entry.remove();
+                                      _speedMenuKey.currentState
+                                          ?.showButtonMenu();
+                                    }
+                                  : null,
                             ),
                           ),
                         ),

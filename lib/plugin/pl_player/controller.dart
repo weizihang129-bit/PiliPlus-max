@@ -22,7 +22,6 @@ import 'package:PiliPlus/pages/sponsor_block/block_mixin.dart';
 import 'package:PiliPlus/plugin/pl_player/models/data_source.dart';
 import 'package:PiliPlus/plugin/pl_player/android_vod_port.dart';
 import 'package:PiliPlus/plugin/pl_player/models/data_status.dart';
-import 'package:PiliPlus/plugin/pl_player/models/double_tap_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/duration.dart';
 import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliPlus/plugin/pl_player/models/heart_beat_type.dart';
@@ -514,7 +513,6 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   late final String? hwdec = Pref.enableHA ? Pref.hardwareDecoding : null;
 
   late final progressType = Pref.btmProgressBehavior;
-  late final enableQuickDouble = Pref.enableQuickDouble;
   late final fullScreenGestureReverse = Pref.fullScreenGestureReverse;
 
   late final isRelative = Pref.useRelativeSlide;
@@ -1558,17 +1556,6 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
   }
 
-  final RxBool mountSeekBackwardButton = false.obs;
-  final RxBool mountSeekForwardButton = false.obs;
-
-  void onDoubleTapSeekBackward() {
-    mountSeekBackwardButton.value = true;
-  }
-
-  void onDoubleTapSeekForward() {
-    mountSeekForwardButton.value = true;
-  }
-
   void onForward(Duration duration) {
     onForwardBackward(videoPlayerController!.state.position + duration);
   }
@@ -1595,26 +1582,6 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     seekTo(
       duration.clamp(Duration.zero, videoPlayerController!.state.duration),
     ).whenComplete(play);
-  }
-
-  void doubleTapFuc(DoubleTapType type) {
-    if (!enableQuickDouble) {
-      onDoubleTapCenter();
-      return;
-    }
-    switch (type) {
-      case DoubleTapType.left:
-        // 双击左边区域 👈
-        onDoubleTapSeekBackward();
-        break;
-      case DoubleTapType.center:
-        onDoubleTapCenter();
-        break;
-      case DoubleTapType.right:
-        // 双击右边区域 👈
-        onDoubleTapSeekForward();
-        break;
-    }
   }
 
   /// 关闭控制栏

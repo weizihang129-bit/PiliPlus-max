@@ -9,7 +9,7 @@ import 'package:PiliPlus/models/common/video/video_type.dart';
 import 'package:PiliPlus/models_new/video/video_ai_conclusion/model_result.dart';
 import 'package:PiliPlus/models_new/video/video_ai_conclusion/outline.dart';
 import 'package:PiliPlus/models_new/video/video_ai_conclusion/part_outline.dart';
-import 'package:PiliPlus/utils/connectivity_utils.dart';
+import 'package:PiliPlus/services/transcription_network.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -129,14 +129,18 @@ abstract final class AiSummaryService {
     return null;
   }
 
-  static void _writeCache(
+  static int _cacheGeneration = 0;
+
+  static Future<void> _writeCache(
     String bvid,
     int cid,
     AiConclusionResult res,
     String source,
-  ) {
+    int generation,
+  ) async {
+    if (generation != _cacheGeneration) return;
     try {
-      GStorage.localCache.put(cacheKey(bvid, cid), <String, dynamic>{
+      await GStorage.localCache.put(cacheKey(bvid, cid), <String, dynamic>{
         'summary': res.summary,
         'outline': res.outline
             ?.map(
@@ -159,20 +163,22 @@ abstract final class AiSummaryService {
     } catch (_) {}
   }
 
-  static Future<void> clearCache() async {
+  static Future<bool> clearCache() async {
+    _cacheGeneration++;
     try {
       final keys = GStorage.localCache.keys
           .where((e) => e.toString().startsWith('aiSum:'))
           .toList();
-      for (final k in keys) {
-        await GStorage.localCache.delete(k);
-      }
-    } catch (_) {}
+      await GStorage.localCache.deleteAll(keys);
+      return cacheCount == 0;
+    } catch (_) {
+      return false;
+    }
   }
 
-  static int get cacheCount =>
-      GStorage.localCache.keys.where((e) => e.toString().startsWith('aiSum:'))
-          .length;
+  static int get cacheCount => GStorage.localCache.keys
+      .where((e) => e.toString().startsWith('aiSum:'))
+      .length;
 
   // ------------------------------------------------------------ 字幕来源
 
@@ -255,6 +261,7 @@ abstract final class AiSummaryService {
     if (_apiKey.isEmpty) {
       throw const AiSummaryException('未配置 API Key，请到「AI 总结」设置里填写');
     }
+    final generation = _cacheGeneration;
     var text = officialSubtitle == null
         ? ''
         : textFromSegments(officialSubtitle);
@@ -275,7 +282,7 @@ abstract final class AiSummaryService {
       hasTimestamp: true,
       source: '本地模型',
     );
-    _writeCache(bvid, cid, res, '本地模型');
+    await _writeCache(bvid, cid, res, '本地模型', generation);
     onProgress?.call('总结已生成', 1);
     return res;
   }
@@ -299,6 +306,8 @@ abstract final class AiSummaryService {
       throw const AiSummaryException('该视频正在转写中，请稍候');
     }
     _running.add(tag);
+    final generation = _cacheGeneration;
+    TranscriptionNetwork? network;
     File? tmp;
     try {
       if (_apiKey.isEmpty) {
@@ -307,20 +316,25 @@ abstract final class AiSummaryService {
       if ((duration ?? 0) > maxAudioDuration) {
         throw const AiSummaryException('视频超过 1 小时，服务商不接受这么长的音频');
       }
-      if (Pref.aiSummaryWifiOnly &&
-          PlatformUtils.isMobile &&
-          !await ConnectivityUtils.isWiFi) {
-        throw const AiSummaryException('已开启「仅 Wi-Fi 转写」，请连 Wi-Fi 后再试');
+      if (PlatformUtils.isMobile && Pref.aiSummaryWifiOnly) {
+        network = TranscriptionNetwork.mobile();
+        await network.check();
       }
 
       onProgress?.call('正在解析音轨地址', 0.18);
       final audioUrls = await _pickAudioUrls(bvid: bvid, cid: cid);
+      network?.ensureActive();
       if (audioUrls.isEmpty) {
         throw const AiSummaryException('拿不到该视频的音轨');
       }
       // PCDN（mcdn）候选实测 404，必须逐个探测后再下载（实测 upos 镜像才通）
       onProgress?.call('正在探测可用音轨', 0.24);
-      final audioUrl = await probeAudioUrl(_cdn, audioUrls, bvid);
+      final audioUrl = await probeAudioUrl(
+        _cdn,
+        audioUrls,
+        bvid,
+        network: network,
+      );
       if (audioUrl == null) {
         throw const AiSummaryException('所有音轨地址都不可用');
       }
@@ -329,16 +343,26 @@ abstract final class AiSummaryService {
       if (!dir.existsSync()) dir.createSync(recursive: true);
       tmp = File('${dir.path}/ai_sum_$tag.m4a');
       onProgress?.call('正在下载音频 0%', 0.26);
-      await downloadAudio(_cdn, audioUrl, bvid, tmp, onProgress: onProgress);
+      await network?.check();
+      await downloadAudio(
+        _cdn,
+        audioUrl,
+        bvid,
+        tmp,
+        onProgress: onProgress,
+        network: network,
+      );
 
       onProgress?.call('正在语音转写，服务商不返回进度', 0.52);
       final form = FormData.fromMap({
         'model': _asrModel,
         'file': await MultipartFile.fromFile(tmp.path, filename: 'audio.m4a'),
       });
+      await network?.check();
       final asr = await _llm.post(
         '/audio/transcriptions',
         data: form,
+        cancelToken: network?.token,
         options: Options(
           headers: {'Authorization': 'Bearer $_apiKey'},
           receiveTimeout: const Duration(minutes: 6),
@@ -350,21 +374,30 @@ abstract final class AiSummaryService {
       }
 
       onProgress?.call('正在把转写文本交给模型', 0.82);
+      await network?.check();
       final res = await _summarize(
         title: title,
         desc: desc,
         text: text,
         hasTimestamp: false,
         source: '本地转写',
+        cancelToken: network?.token,
       );
-      _writeCache(bvid, cid, res, '本地转写');
+      network?.ensureActive();
+      await _writeCache(bvid, cid, res, '本地转写', generation);
       onProgress?.call('总结已生成', 1);
       return res;
+    } catch (_) {
+      if (network?.blocked == true) {
+        throw const AiSummaryException('仅 Wi-Fi 转写已停止，请确认 Wi-Fi 连接后重试');
+      }
+      rethrow;
     } finally {
       _running.remove(tag);
       try {
         if (tmp != null && tmp.existsSync()) tmp.deleteSync();
       } catch (_) {}
+      await network?.close();
     }
   }
 
@@ -405,10 +438,15 @@ abstract final class AiSummaryService {
   static Future<String?> probeAudioUrl(
     Dio cdn,
     List<String> urls,
-    String bvid,
-  ) async {
+    String bvid, {
+    TranscriptionNetwork? network,
+  }) async {
     for (final url in urls) {
+      network?.ensureActive();
       final token = CancelToken();
+      if (network != null) {
+        unawaited(network.token.whenCancel.then((_) => token.cancel()));
+      }
       try {
         final res = await cdn.get<ResponseBody>(
           url,
@@ -442,10 +480,12 @@ abstract final class AiSummaryService {
     String bvid,
     File tmp, {
     AiProgressFn? onProgress,
+    TranscriptionNetwork? network,
   }) async {
     const limit = 50 * 1024 * 1024;
     const tooLarge = AiSummaryException('音轨超过 50MB，服务商不接受');
-    final token = CancelToken();
+    network?.ensureActive();
+    final token = network?.token ?? CancelToken();
     try {
       final res = await cdn.get<ResponseBody>(
         url,
@@ -466,6 +506,7 @@ abstract final class AiSummaryService {
       try {
         var received = 0;
         await for (final chunk in res.data!.stream) {
+          network?.ensureActive();
           if (chunk.isEmpty) continue;
           received += chunk.length;
           if (received > limit) throw tooLarge;
@@ -501,6 +542,7 @@ abstract final class AiSummaryService {
     required String text,
     required bool hasTimestamp,
     required String source,
+    CancelToken? cancelToken,
   }) async {
     final clipped = text.length > maxTextChars
         ? text.substring(0, maxTextChars)
@@ -530,6 +572,7 @@ abstract final class AiSummaryService {
     try {
       res = await _llm.post(
         '/chat/completions',
+        cancelToken: cancelToken,
         data: {
           'model': _model,
           'messages': [

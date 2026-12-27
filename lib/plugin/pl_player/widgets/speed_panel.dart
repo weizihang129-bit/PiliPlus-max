@@ -21,6 +21,57 @@ abstract final class SpeedScale {
   }
 }
 
+class SpeedMenuButton extends StatelessWidget {
+  const SpeedMenuButton({
+    super.key,
+    this.menuKey,
+    required this.current,
+    required this.presets,
+    required this.onChange,
+    this.onCustom,
+  });
+
+  final GlobalKey<PopupMenuButtonState<double>>? menuKey;
+  final double current;
+  final List<double> presets;
+  final ValueChanged<double> onChange;
+  final VoidCallback? onCustom;
+
+  @override
+  Widget build(BuildContext context) {
+    const style = TextStyle(color: Colors.white, fontSize: 13);
+    const inset = EdgeInsets.only(left: 30);
+    return PopupMenuButton<double>(
+      key: menuKey,
+      tooltip: '倍速',
+      requestFocus: false,
+      initialValue: current,
+      color: Colors.black.withValues(alpha: 0.8),
+      itemBuilder: (_) => [
+        if (onCustom != null)
+          PopupMenuItem<double>(
+            height: 35,
+            padding: inset,
+            onTap: onCustom,
+            child: const Text('自定义', style: style),
+          ),
+        for (final speed in presets)
+          PopupMenuItem<double>(
+            height: 35,
+            padding: inset,
+            value: speed,
+            onTap: () => onChange(speed),
+            child: Text('${speed}X', style: style, semanticsLabel: '$speed倍速'),
+          ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Text('${current}X', style: style, semanticsLabel: '$current倍速'),
+      ),
+    );
+  }
+}
+
 class SpeedPanel extends StatefulWidget {
   const SpeedPanel({
     super.key,
@@ -29,6 +80,7 @@ class SpeedPanel extends StatefulWidget {
     required this.accent,
     required this.onChange,
     required this.onClose,
+    this.onBackToMenu,
   });
 
   final double initial;
@@ -36,6 +88,7 @@ class SpeedPanel extends StatefulWidget {
   final Color accent;
   final ValueChanged<double> onChange;
   final VoidCallback onClose;
+  final VoidCallback? onBackToMenu;
 
   @override
   State<SpeedPanel> createState() => _SpeedPanelState();
@@ -254,9 +307,10 @@ class _SpeedPanelState extends State<SpeedPanel> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final wide = box.maxWidth >= 500;
+      final showSlider = custom || widget.onBackToMenu != null;
       final w = math.min(
         box.maxWidth,
-        custom ? (wide ? 360.0 : 284.0) : (wide ? 520.0 : 304.0),
+        showSlider ? (wide ? 360.0 : 284.0) : (wide ? 520.0 : 304.0),
       );
       return MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.1,
@@ -267,7 +321,7 @@ class _SpeedPanelState extends State<SpeedPanel> {
             style: const TextStyle(fontSize: 13, color: Colors.white),
             child: SizedBox(
               width: w,
-              child: custom
+              child: showSlider
                   ? SizedBox(
                       height: 48,
                       child: Row(
@@ -291,7 +345,8 @@ class _SpeedPanelState extends State<SpeedPanel> {
                                   ),
                               ],
                             ),
-                            () => setState(() => custom = false),
+                            widget.onBackToMenu ??
+                                () => setState(() => custom = false),
                             wide ? 70 : 28,
                           ),
                           step(-1),
