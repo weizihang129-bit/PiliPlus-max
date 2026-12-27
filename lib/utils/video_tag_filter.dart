@@ -4,19 +4,16 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/models_new/video/video_tag/data.dart';
 
-/// 「分区关键词」在 App 推荐里的第二重匹配：按视频的**全部标签**命中。
+/// 首页推荐的第二重匹配：按视频的**全部标签**命中。
 ///
 /// 背景：App 推荐接口每条只下发一个 `args.tname`，实测它就是推荐系统挑出来的
 /// 某一个「主标签」（不是二级分区名，也常常不是用户关心的那个）。所以只按
 /// `args.tname` 匹配，像「凡人修仙传」这种挂在视频第 2 位的标签永远拦不住。
 /// 要真正拦住，只能对候选视频另查一次标签列表。
 ///
-/// 开销控制（实测单条 55–66 ms，走 dio 的 HTTP/2 多路复用后整页≈一次往返）：
-/// - 只对「已通过前面所有同步规则」的候选查，一页通常 5–10 条；
-/// - 全部并发，不串行等待；
-/// - 按 bvid 缓存，翻页/刷新遇到重复视频零开销；
-/// - 单条 2.5 s 超时，失败一律「放行」（宁可漏一条，也不让列表卡住）；
-/// - 失败结果 60 s 内不重试，避免同一条反复拖慢刷新。
+/// 首页只查询通过同步规则且需要查标签的候选，每批最多六个并发。
+/// 按 bvid 缓存，单条 2.5 s 超时，失败结果 60 s 内不重试。
+/// 首页需要核验时不展示未知结果，其他调用方沿用各自的过滤策略。
 abstract final class VideoTagFilter {
   static const int _maxCache = 800;
   static const int _evictBatch = 100;
@@ -26,7 +23,7 @@ abstract final class VideoTagFilter {
   static final Map<String, List<String>> _ok = {};
   static final Map<String, int> _failAt = {};
 
-  /// 取一条视频的全部标签；失败返回 null（调用方按「不拦」处理）。
+  /// 取一条视频的全部标签，失败返回 null。
   static Future<List<String>?> tagsOf(String bvid) async {
     final hit = _ok[bvid];
     if (hit != null) return hit;
@@ -37,9 +34,9 @@ abstract final class VideoTagFilter {
     }
     try {
       final res = await UserHttp.videoTags(bvid: bvid).timeout(_timeout);
-      if (res case Success(:final response)) {
+      if (res case Success(response: final response?)) {
         final tags = <String>[];
-        for (final VideoTagItem t in response ?? const <VideoTagItem>[]) {
+        for (final VideoTagItem t in response) {
           final name = t.tagName;
           if (name != null && name.isNotEmpty) {
             tags.add(name);

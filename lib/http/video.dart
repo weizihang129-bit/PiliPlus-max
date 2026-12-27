@@ -34,6 +34,7 @@ import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/global_ban_filter.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
+import 'package:PiliPlus/utils/rcmd_buffer.dart';
 import 'package:PiliPlus/utils/recommend_filter.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -54,9 +55,7 @@ abstract final class VideoHttp {
   ).buildRegExp();
   static bool enableFilter = zoneRegExp.pattern.isNotEmpty;
 
-  /// 「分区关键词」是否也按视频的完整标签匹配（App 推荐）。
-  /// 默认开启：接口只下发一个主标签，不开的话像「凡人修仙传」这种
-  /// 挂在视频第 2 位的标签永远拦不住。设置页可关。
+  /// 三种首页推荐源共用完整标签匹配。
   static bool tagFilter = Pref.filterRcmdByVideoTag;
 
   // 首页推荐视频
@@ -117,6 +116,7 @@ abstract final class VideoHttp {
           list.add(videoItem);
         }
       }
+      await _checkRecommendationTags(list);
       return Success(list);
     } else {
       return Error(res.data['message']);
@@ -153,7 +153,16 @@ abstract final class VideoHttp {
     return zoneRegExp.hasMatch(tname);
   }
 
-  // 添加额外的loginState变量模拟未登录状态
+  static Future<void> _checkRecommendationTags(
+    List<BaseRcmdVideoItemModel> list,
+  ) => filterRecommendationTags(
+    list,
+    lookup: VideoTagFilter.tagsOf,
+    global: GlobalBanFilter.regExp,
+    zone: enableFilter && tagFilter ? zoneRegExp : null,
+    exemptFollowed: RecommendFilter.exemptFilterForFollowed,
+  );
+
   static Future<LoadingState<List<RcmdVideoItemAppModel>>> rcmdVideoListApp({
     required int freshIdx,
   }) async {
@@ -208,7 +217,6 @@ abstract final class VideoHttp {
     if (res.data['code'] == 0) {
       final items = res.data['data']['items'] as List;
       final list = <RcmdVideoItemAppModel>[];
-      final pending = <RcmdVideoItemAppModel>[];
       for (final i in items) {
         // 屏蔽推广和拉黑用户
         if (_filterAppRcmd(i)) continue;
@@ -225,36 +233,10 @@ abstract final class VideoHttp {
         if (_filterZone(i['args']?['tname'], exempt: exempt)) {
           continue;
         }
-        // 已关注豁免：连标签都不查，直接放行（顺带省掉一次请求）
-        if (exempt) {
-          list.add(videoItem);
-          continue;
-        }
-        if (RecommendFilter.filterAll(videoItem)) continue;
+        if (!exempt && RecommendFilter.filterAll(videoItem)) continue;
         list.add(videoItem);
-        // 第二重匹配：分区关键词也按视频的完整标签判断。
-        // 只对走到这里的候选查（一页通常 5–10 条），全部并发。
-        // 全站屏蔽同样按标签再判一次（global 词不分普通/正则都可命中标签）。
-        if ((enableFilter && tagFilter) || GlobalBanFilter.enabled) {
-          pending.add(videoItem);
-        }
       }
-      if (pending.isNotEmpty) {
-        final bvids = pending.map((e) => e.bvid ?? '');
-        final hits = <String>{};
-        if (enableFilter && tagFilter) {
-          hits.addAll(await VideoTagFilter.matchAny(bvids, zoneRegExp));
-        }
-        if (GlobalBanFilter.enabled) {
-          hits.addAll(await VideoTagFilter.matchAny(bvids, GlobalBanFilter.regExp));
-        }
-        if (hits.isNotEmpty) {
-          list.removeWhere((e) => hits.contains(e.bvid));
-        }
-      }
-      // 整页都被过滤掉时直接返回空：让用户下拉刷新拿新一批，
-      // 不在这里自动再拉一格——page 在基类里无条件 +1，
-      // 内部多拉一次会和下一次翻页撞成重复条目。
+      await _checkRecommendationTags(list);
       return Success(list);
     } else {
       return Error(res.data['message']);

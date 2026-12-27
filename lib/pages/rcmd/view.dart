@@ -6,10 +6,13 @@ import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/video_card/video_card_v.dart';
 import 'package:PiliPlus/http/loading_state.dart';
+import 'package:PiliPlus/pages/home/controller.dart';
+import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/pages/rcmd/controller.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,8 +24,63 @@ class RcmdPage extends StatefulWidget {
 }
 
 class _RcmdPageState extends State<RcmdPage>
-    with AutomaticKeepAliveClientMixin {
+    with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
   final controller = Get.put(RcmdController());
+  final _home = Get.find<HomeController>();
+  final _main = Get.find<MainController>();
+  late final Worker _navigation;
+  bool _routeVisible = false;
+  bool _foreground = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _home.tabController.addListener(_updateActivity);
+    _navigation = ever(_main.selectedIndex, (_) => _updateActivity());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _routeVisible = ModalRoute.isCurrentOf(context) ?? true;
+    _updateActivity();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    _updateActivity();
+  }
+
+  void _updateActivity() {
+    final index = _main.selectedIndex.value;
+    final active =
+        _foreground &&
+        _routeVisible &&
+        index < _main.navigationBars.length &&
+        _main.navigationBars[index] == .home &&
+        _home.tabs[_home.tabController.index] == .rcmd;
+    if (active == controller.active) return;
+    controller.active = active;
+    if (active) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && controller.active) {
+          controller.resumeFeed();
+          setState(() {});
+        }
+      });
+      WidgetsBinding.instance.ensureVisualUpdate();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _home.tabController.removeListener(_updateActivity);
+    _navigation.dispose();
+    super.dispose();
+  }
 
   @override
   bool get wantKeepAlive => true;
@@ -41,12 +99,66 @@ class _RcmdPageState extends State<RcmdPage>
         child: CustomScrollView(
           controller: controller.scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
+          scrollCacheExtent: const ScrollCacheExtent.viewport(.85),
           slivers: [
             SliverPadding(
-              padding: const .only(top: Style.cardSpace, bottom: 100),
-              sliver: Obx(
-                () => _buildBody(colorScheme, controller.loadingState.value),
-              ),
+              padding: const .only(top: Style.cardSpace),
+              sliver: Obx(() {
+                final state = controller.loadingState.value;
+                final body = _buildBody(colorScheme, state);
+                if (state.dataOrNull?.isNotEmpty != true) return body;
+                return SliverLayoutBuilder(
+                  builder: (_, constraints) {
+                    if (controller.active &&
+                        constraints.viewportMainAxisExtent > 0 &&
+                        constraints.crossAxisExtent > 0) {
+                      final layout = gridDelegate.getLayout(constraints);
+                      final height = constraints.viewportMainAxisExtent;
+                      final screen =
+                          layout.getMaxChildIndexForScrollOffset(height) + 1;
+                      final end =
+                          layout.getMaxChildIndexForScrollOffset(
+                            constraints.scrollOffset + height,
+                          ) +
+                          1;
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) controller.viewport(end, screen);
+                      });
+                    }
+                    return body;
+                  },
+                );
+              }),
+            ),
+            SliverToBoxAdapter(
+              child: Obx(() {
+                final status = controller.more.value;
+                if (controller.loadingState.value.dataOrNull?.isNotEmpty !=
+                    true) {
+                  return const SizedBox.shrink();
+                }
+                return SizedBox(
+                  height: 100,
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: switch (status) {
+                      RcmdMore.idle => const SizedBox.shrink(),
+                      RcmdMore.loading => const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: Text('正在筛选更多推荐…'),
+                      ),
+                      RcmdMore.filtered => TextButton(
+                        onPressed: controller.onLoadMore,
+                        child: const Text('暂无符合条件的新视频，点击继续筛选'),
+                      ),
+                      RcmdMore.failed => TextButton(
+                        onPressed: controller.onLoadMore,
+                        child: const Text('加载失败，点击重试'),
+                      ),
+                    },
+                  ),
+                );
+              }),
             ),
           ],
         ),
@@ -92,54 +204,35 @@ class _RcmdPageState extends State<RcmdPage>
             ? SliverGrid.builder(
                 gridDelegate: gridDelegate,
                 itemBuilder: (context, index) {
-                  if (index == response.length - 1) {
-                    controller.onLoadMore();
-                  }
-                  if (controller.lastRefreshAt != null) {
-                    if (controller.lastRefreshAt == index) {
-                      return GestureDetector(
-                        onTap: () => controller
-                          ..animateToTop()
-                          ..onRefresh(),
-                        child: Card(
-                          child: Container(
-                            alignment: Alignment.center,
-                            padding: const .symmetric(horizontal: 10),
-                            child: Text(
-                              '上次看到这里\n点击刷新',
-                              textAlign: .center,
-                              style: TextStyle(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
+                  final split = controller.lastRefreshAt;
+                  if (split == index) {
+                    return GestureDetector(
+                      onTap: () => controller
+                        ..animateToTop()
+                        ..onRefresh(),
+                      child: Card(
+                        child: Container(
+                          alignment: Alignment.center,
+                          padding: const .symmetric(horizontal: 10),
+                          child: Text(
+                            '上次看到这里\n点击刷新',
+                            textAlign: .center,
+                            style: TextStyle(
+                              color: colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ),
-                      );
-                    }
-                    final actualIndex = index > controller.lastRefreshAt!
-                        ? index - 1
-                        : index;
-                    return VideoCardV(
-                      videoItem: response[actualIndex],
-                      onRemove: () {
-                        if (controller.lastRefreshAt != null &&
-                            actualIndex < controller.lastRefreshAt!) {
-                          controller.lastRefreshAt =
-                              controller.lastRefreshAt! - 1;
-                        }
-                        controller.loadingState
-                          ..value.data!.removeAt(actualIndex)
-                          ..refresh();
-                      },
-                    );
-                  } else {
-                    return VideoCardV(
-                      videoItem: response[index],
-                      onRemove: () => controller.loadingState
-                        ..value.data!.removeAt(index)
-                        ..refresh(),
+                      ),
                     );
                   }
+                  final item =
+                      response[split != null && index > split
+                          ? index - 1
+                          : index];
+                  return VideoCardV(
+                    videoItem: item,
+                    onRemove: () => controller.removeCard(item),
+                  );
                 },
                 itemCount: controller.lastRefreshAt != null
                     ? response.length + 1
@@ -148,7 +241,7 @@ class _RcmdPageState extends State<RcmdPage>
             : HttpError(onReload: controller.onReload),
       Error(:final errMsg) => HttpError(
         errMsg: errMsg,
-        onReload: controller.onReload,
+        onReload: controller.onLoadMore,
       ),
     };
   }
