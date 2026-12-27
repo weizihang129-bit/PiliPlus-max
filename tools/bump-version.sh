@@ -6,34 +6,43 @@
 #   bash tools/bump-version.sh 49     # 指定小版本号（2.2.1.49）
 #
 # 规则：
-#   versionName = 2.2.1.NN           展示给用户、关于页读它
-#   versionCode = BASE_CODE + NN     必须单调递增，否则 Android 拒绝覆盖安装
+#   versionName = <上游版本前缀>.NN           展示给用户、关于页读它
+#   versionCode = 2026120700 + NN     必须单调递增，否则 Android 拒绝覆盖安装
 #   同步三处：android/app/build.gradle.kts、pubspec.yaml、pili_release.json
 #   只允许用本脚本改版本，不要手改任何一处。
 set -e
+# 可选第二参数指定已核实的上游数字前缀，例如 98 2.2.2；默认沿用当前前缀。
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 KTS="$ROOT/android/app/build.gradle.kts"
 PUB="$ROOT/pubspec.yaml"
 REL="$ROOT/pili_release.json"
 
-# 版本号基数：与 versionName 前缀 2.2.1 对应。改基数须同步改写 AGENTS.md 的版本铁律。
-BASE_CODE=2026120700
+# 全局版本号基数：上游前缀变化时不重置。
 
-CUR=$(grep -oE 'versionName = "2\.2\.1\.[0-9]+"' "$KTS" | head -1 | grep -oE '[0-9]+"' | tr -d '"')
-if [ -z "$CUR" ]; then
-  echo "无法从 build.gradle.kts 解析当前 versionName，请检查该文件"
+CURRENT=$(grep -oE 'versionName = "[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+"' "$KTS" | head -1 | cut -d '"' -f2)
+if [ -z "$CURRENT" ]; then
+  echo "无法从 build.gradle.kts 解析当前版本号"
   exit 1
 fi
-
-if [ -n "$1" ]; then
-  NEW=$(printf '%02d' "$1")
-else
-  NEW=$(printf '%02d' $((10#$CUR + 1)))
+CUR=${CURRENT##*.}
+PREFIX=${2:-${CURRENT%.*}}
+if [[ ! "$PREFIX" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "上游版本前缀必须是 major.minor.patch"; exit 1
 fi
-
-VERNAME="2.2.1.${NEW}"
-VCODE=$((BASE_CODE + 10#$NEW))
+if [ -n "$1" ]; then
+  if [[ ! "$1" =~ ^[0-9]+$ ]]; then
+    echo "序号必须是非负整数"; exit 1
+  fi
+  NEW=$(printf '%02d' "$((10#$1))")
+else
+  NEW=$(printf '%02d' "$((10#$CUR + 1))")
+fi
+if (( 10#$NEW <= 10#$CUR )); then
+  echo "小版本序号必须递增，不得重置或复用"; exit 1
+fi
+VERNAME="$PREFIX.$NEW"
+VCODE=$((2026120700 + 10#$NEW))
 STAMP=$(date +%s)
 
 # 工作区有未提交改动时标记 -dirty：否则所有构建内嵌同一个 HEAD，出问题无法回溯
@@ -47,8 +56,8 @@ if [ "$VCODE" -gt 2147483647 ]; then
   exit 1
 fi
 
-sed -i "s/versionName = \"2\.2\.1\.[0-9]*\"/versionName = \"$VERNAME\"/" "$KTS"
-sed -i "s/^version: .*/version: 2.2.1+$VCODE/" "$PUB"
+sed -i -E "s/versionName = \"[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+\"/versionName = \"$VERNAME\"/" "$KTS"
+sed -i "s/^version: .*/version: $PREFIX+$VCODE/" "$PUB"
 printf '{"pili.name":"%s","pili.code":%s,"pili.time":%s,"pili.hash":"%s","pili.lock":"%s"}\n' \
   "$VERNAME" "$VCODE" "$STAMP" "$HASH" "$LOCKMD5" > "$REL"
 

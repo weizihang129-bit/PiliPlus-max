@@ -50,6 +50,7 @@ import 'package:PiliPlus/plugin/pl_player/widgets/common_btn.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/forward_seek.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/mpv_convert_webp.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/play_pause_btn.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/speed_panel.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
 import 'package:PiliPlus/utils/connectivity_utils.dart';
@@ -200,6 +201,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   void _onControlChanged(bool val) {
     final visible = val && !plPlayerController.controlsLock.value;
 
+    if (!visible) _speedEntry?.remove();
     if ((widget.headerControl.key as GlobalKey<TimeBatteryMixin>).currentState
         case final state?) {
       if (state.mounted) {
@@ -393,6 +395,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
 
   @override
   void dispose() {
+    final entry = _speedEntry;
+    _speedEntry = null;
+    entry?.remove();
     removeObserverMobile(this);
     _danmakuListener?.cancel();
     _tapGestureRecognizer.dispose();
@@ -409,6 +414,57 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       FlutterVolumeController.removeListener();
     }
     super.dispose();
+  }
+
+  LocalHistoryEntry? _speedEntry;
+  double? _nextRate;
+  bool _changingRate = false;
+
+  // Collapse rapid drag events while the player is applying a rate.
+  Future<void> _changeRate(double rate) async {
+    _nextRate = rate;
+    if (_changingRate) return;
+    _changingRate = true;
+    final player = plPlayerController;
+    try {
+      while (mounted &&
+          !player.isCloseAll &&
+          player.videoPlayerController != null &&
+          _nextRate != null) {
+        final next = _nextRate!;
+        _nextRate = null;
+        try {
+          await player.setPlaybackSpeed(next);
+        } catch (_) {
+          if (mounted && _nextRate == null) {
+            _speedEntry?.remove();
+            SmartDialog.showToast('倍速调整失败');
+          }
+        }
+      }
+    } finally {
+      _changingRate = false;
+    }
+  }
+
+  void _openSpeed() {
+    final route = ModalRoute.of(context);
+    if (route == null || _speedEntry != null) return;
+    final player = plPlayerController;
+    final entry = LocalHistoryEntry(
+      impliesAppBarDismissal: false,
+      onRemove: () {
+        player.speedPanelOpen = false;
+        if (_speedEntry == null || !mounted) return;
+        setState(() => _speedEntry = null);
+        if (!player.isCloseAll && player.showControls.value) {
+          player.hideTaskControls();
+        }
+      },
+    );
+    player.speedPanelOpen = true;
+    route.addLocalHistoryEntry(entry);
+    setState(() => _speedEntry = entry);
   }
 
   // 动态构建底部控制条
@@ -748,6 +804,27 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       ),
 
       /// 播放速度
+      BottomControlType.speed when Platform.isAndroid || Platform.isWindows =>
+        Obx(
+          () => InkWell(
+            onTap: _openSpeed,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              child: Text(
+                "${plPlayerController.playbackSpeed}×",
+                style: TextStyle(
+                  color: _speedEntry == null
+                      ? Colors.white
+                      : colorScheme.isLight
+                      ? colorScheme.inversePrimary
+                      : colorScheme.primary,
+                  fontSize: 13,
+                ),
+                semanticsLabel: "${plPlayerController.playbackSpeed}倍速",
+              ),
+            ),
+          ),
+        ),
       BottomControlType.speed => Obx(
         () => PopupMenuButton<double>(
           tooltip: '倍速',
@@ -1985,6 +2062,55 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                   )
                 : const SizedBox.shrink();
           }),
+        if (_speedEntry case final entry?)
+          Positioned.fill(
+            child: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.escape): entry.remove,
+              },
+              child: Focus(
+                autofocus: true,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: entry.remove,
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: SafeArea(
+                        top: false,
+                        left: isFullScreen,
+                        right: isFullScreen,
+                        bottom: isFullScreen,
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            left: 8,
+                            right: 14,
+                            bottom: math.min(79.0, maxHeight * .43),
+                          ),
+                          child: Align(
+                            alignment: Alignment.bottomRight,
+                            child: SpeedPanel(
+                              initial: plPlayerController.playbackSpeed,
+                              presets: plPlayerController.speedList,
+                              accent: colorScheme.isLight
+                                  ? colorScheme.inversePrimary
+                                  : colorScheme.primary,
+                              onChange: _changeRate,
+                              onClose: entry.remove,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
       ],
     );
     if (PlatformUtils.isDesktop) {
@@ -1996,7 +2122,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
           onEnter: (_) => plPlayerController.controls = true,
           onHover: (_) => plPlayerController.controls = true,
           onExit: (_) => plPlayerController.controls =
-              widget.videoDetailController?.showSteinEdgeInfo.value ?? false,
+              _speedEntry != null ||
+              (widget.videoDetailController?.showSteinEdgeInfo.value ?? false),
           child: child,
         ),
       );

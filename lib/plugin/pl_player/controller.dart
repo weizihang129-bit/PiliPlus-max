@@ -1420,11 +1420,13 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   bool tripling = false;
 
+  bool speedPanelOpen = false;
+
   /// 隐藏控制条
   void hideTaskControls() {
     _timer?.cancel();
     _timer = Timer(showControlDuration, () {
-      if (!isSeeking.value && !tripling && hoverDx == null) {
+      if (!speedPanelOpen && !isSeeking.value && !tripling && hoverDx == null) {
         controls = false;
       }
       _timer = null;
