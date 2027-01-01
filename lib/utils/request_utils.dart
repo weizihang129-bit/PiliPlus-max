@@ -252,23 +252,78 @@ abstract final class RequestUtils {
     }
   }
 
-  static ReplyInfo replyCast(Map res) {
-    Map? emote = res['content']['emote'];
-    emote?.forEach((key, value) {
-      value['size'] = value['meta']['size'];
-    });
+  static ReplyInfo replyCast(Map input) {
+    final res = Map<String, dynamic>.from(input);
+    final content = Map<String, dynamic>.from(
+      res['content'] as Map? ?? const {},
+    );
+    res['content'] = content;
+    final raw = content['emote'];
+    if (raw is Map) {
+      content['emotes'] = <String, dynamic>{
+        for (final entry in raw.entries)
+          if (entry.value is Map)
+            entry.key.toString(): <String, dynamic>{
+              ...Map<String, dynamic>.from(entry.value as Map),
+              if (entry.value['meta'] is Map &&
+                  entry.value['meta']['size'] != null)
+                'size': entry.value['meta']['size'],
+            },
+      };
+    }
+
+    final member = Map<String, dynamic>.from(res['member'] as Map? ?? const {});
+    final vip = member['vip'];
+    final pendant = member['pendant'];
+    final userSailingV2 = member['user_sailing_v2'];
+    final cardBg = userSailingV2?['card_bg'];
+    final fan = cardBg?['fan'];
+    final fansDetail = member['fans_detail'];
+
+    final memberV2 = {
+      'basic': {
+        'mid': member['mid'] ?? res['mid'],
+        'name': member['uname'],
+        'face': member['avatar'],
+        'level': member['level_info']?['current_level'],
+      },
+      'vip': {
+        'type': vip?['vipType'],
+        'status': vip?['vipStatus'],
+      },
+      'official': {
+        'verifyType': member['official_verify']?['type'],
+      },
+      'senior': {
+        'isSeniorMember': member['is_senior_member'],
+      },
+      'garb': {
+        'pendantImage': pendant?['image'],
+        'cardImage': cardBg?['image'],
+        'cardNumber': fan?['num_desc'],
+        'cardFanColor': fan?['color'],
+        'fanNumPrefix': fan?['num_prefix'],
+      },
+      if (fansDetail != null)
+        'medal': {
+          'name': fansDetail['medal_name'],
+          'level': fansDetail['level'],
+          'colorName': fansDetail['medal_color_name'],
+          'colorStart': fansDetail['medal_color'],
+        },
+    };
     return ReplyInfo.create()..mergeFromProto3Json(
       res
         ..['content'].remove('members')
         ..['id'] = res['rpid']
-        ..['member']['name'] = res['member']['uname']
-        ..['member']['face'] = res['member']['avatar']
-        ..['member']['level'] = res['member']['level_info']['current_level']
-        ..['member']['vipStatus'] = res['member']['vip']['vipStatus']
-        ..['member']['vipType'] = res['member']['vip']['vipType']
-        ..['member']['officialVerifyType'] =
-            res['member']['official_verify']['type']
-        ..['content']['emotes'] = emote,
+        ..['memberV2'] = memberV2
+        ..['member'] = {
+          ...member,
+          ...memberV2['basic']!,
+          'vipType': vip?['vipType'],
+          'vipStatus': vip?['vipStatus'],
+          'officialVerifyType': member['official_verify']?['type'],
+        },
       ignoreUnknownFields: true,
     );
   }

@@ -1,4 +1,7 @@
 class Emoticon {
+  final int? perm;
+  final String? unlockShowText;
+  bool get canSend => perm != 0;
   String? emoji;
   String? url;
   int? width;
@@ -6,6 +9,8 @@ class Emoticon {
   String? emoticonUnique;
 
   Emoticon({
+    this.perm,
+    this.unlockShowText,
     this.emoji,
     this.url,
     this.width,
@@ -14,6 +19,8 @@ class Emoticon {
   });
 
   factory Emoticon.fromJson(Map<String, dynamic> json) => Emoticon(
+    perm: int.tryParse(json['perm'].toString()),
+    unlockShowText: json['unlock_show_text'] as String?,
     emoji: json['emoji'] as String?,
     url: json['url'] as String?,
     width: json['width'] as int?,

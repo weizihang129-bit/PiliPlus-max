@@ -96,6 +96,21 @@ class _LiveEmotePanelState extends State<LiveEmotePanel>
                                     Radius.circular(6),
                                   ),
                                   onTap: () {
+                                    if (!e.canSend) {
+                                      final hint = e.unlockShowText;
+                                      ScaffoldMessenger.maybeOf(context)
+                                        ?..hideCurrentSnackBar()
+                                        ..showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              hint != null && hint.isNotEmpty
+                                                  ? hint
+                                                  : '当前没有使用该表情的权限',
+                                            ),
+                                          ),
+                                        );
+                                      return;
+                                    }
                                     if (item.pkgType == 3) {
                                       widget.onChoose(e, width, height);
                                     } else {

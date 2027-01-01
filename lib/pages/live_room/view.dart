@@ -188,7 +188,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
     plPlayerController.removeStatusLister(playerListener);
     liveController
       ..danmakuController?.clear()
-      ..stopService()
+      ..stopService(stopTrace: false)
       ..isPlaying = plPlayerController.playerStatus.isPlaying;
     super.didPushNext();
   }
@@ -231,11 +231,11 @@ class _LiveRoomPageState extends State<LiveRoomPage>
       if (!plPlayerController.showDanmaku) {
         liveController
           ..refreshMsgIfNeeded()
-          ..startService(startDM: false);
+          ..startService(startTrace: false, startDM: false);
         plPlayerController.showDanmaku = true;
       }
     } else if (state == .paused) {
-      liveController.stopService(stopDM: false);
+      liveController.stopService(stopTrace: false, stopDM: false);
       plPlayerController
         ..showDanmaku = false
         ..danmakuController?.clear();
@@ -287,7 +287,6 @@ class _LiveRoomPageState extends State<LiveRoomPage>
         !plPlayerController.isDesktopPip) {
       liveController.fsSC.value = null;
     }
-    liveController.isFullScreen = isFullScreen;
     Widget player = Obx(
       key: playerKey,
       () {

@@ -18,9 +18,9 @@ void main() {
     GStorage.localCache = await Hive.openBox('localCache');
   });
 
-  setUp(() {
-    GStorage.setting.clear();
-    GStorage.localCache.clear();
+  setUp(() async {
+    await GStorage.setting.clear();
+    await GStorage.localCache.clear();
   });
 
   tearDownAll(() async {
@@ -30,6 +30,8 @@ void main() {
 
   testWidgets('image thumbnail test', (tester) async {
     GlobalData().imgQuality = 10;
+    expect(ImageUtils.thumbnailUrl(_httpImage, 50), '$_httpsImage@50q$_suffix');
+    expect(ImageUtils.thumbnailUrl(null), '');
     expect(
       ImageUtils.thumbnailUrl(_httpImage, 1),
       '$_httpsImage@${GlobalData().imgQuality}q$_suffix',

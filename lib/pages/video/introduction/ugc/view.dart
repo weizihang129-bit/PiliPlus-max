@@ -106,11 +106,12 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
           final isLoading = videoDetail.bvid == null;
           return SliverToBoxAdapter(
             child: GestureDetector(
-              onTap: () {
-                if (isLoading) return;
-                feedBack();
-                introController.expand.toggle();
-              },
+              onTap: isLoading
+                  ? null
+                  : () {
+                      feedBack();
+                      introController.expand.toggle();
+                    },
               child: TranslucentColumn(
                 crossAxisAlignment: .start,
                 children: [
