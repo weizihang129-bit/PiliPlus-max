@@ -145,7 +145,7 @@ Widget module(
                       height: 45,
                       fit: BoxFit.cover,
                       memCacheWidth: 45.cacheSize(context),
-                      imageUrl: ImageUtils.safeThumbnailUrl(common.cover),
+                      imageUrl: ImageUtils.dynamicCoverUrl(common.cover),
                     ),
                   ),
                 Expanded(

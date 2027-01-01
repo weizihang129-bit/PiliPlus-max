@@ -262,6 +262,11 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     _transformationController = TransformationController();
 
     _animationController = AnimationController(
+      value:
+          plPlayerController.showControls.value &&
+              !plPlayerController.controlsLock.value
+          ? 1
+          : 0,
       vsync: this,
       duration: const Duration(milliseconds: 100),
     );

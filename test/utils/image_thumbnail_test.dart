@@ -7,6 +7,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 
 void main() {
+  test('动态应用图标不追加缩略参数，普通封面按原规则处理', () {
+    const logo = 'https://i0.hdslb.com/app_logo.png';
+    expect(ImageUtils.dynamicCoverUrl(logo), logo);
+    expect(ImageUtils.dynamicCoverUrl('$logo?v=1'), '$logo?v=1');
+    const cover = 'https://i0.hdslb.com/cover.png';
+    expect(
+      ImageUtils.dynamicCoverUrl(cover),
+      ImageUtils.safeThumbnailUrl(cover),
+    );
+  });
   late Directory tempDir;
 
   setUpAll(() async {

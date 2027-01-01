@@ -199,6 +199,14 @@ abstract final class ImageUtils {
     r'\.(jpg|jpeg|png|webp|gif|avif)$',
     caseSensitive: false,
   );
+  static String dynamicCoverUrl(String? src) {
+    if (src != null &&
+        Uri.tryParse(src)?.path.endsWith('/app_logo.png') == true) {
+      return src.http2https;
+    }
+    return safeThumbnailUrl(src);
+  }
+
   static String safeThumbnailUrl(String? src) {
     if (src != null && _suffixRegex.hasMatch(src)) {
       return thumbnailUrl(src);

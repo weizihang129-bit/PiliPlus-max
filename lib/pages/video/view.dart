@@ -896,7 +896,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   }
 
   Widget childWhenDisabledLandscapeInner(bool isFullScreen) {
-    if (enableVerticalExpand) {
+    if (enableVerticalExpand && !videoDetailController.isFileSource) {
       return Obx(() {
         if (videoDetailController.isVertical.value && !isPortrait) {
           final double videoHeight = maxHeight - padding.vertical;

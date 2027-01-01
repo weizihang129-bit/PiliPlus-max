@@ -43,6 +43,7 @@ import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/selectable_region_ext.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
+import 'package:PiliPlus/pages/video/reply/reply_author.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/global_ban_filter.dart';
 import 'package:PiliPlus/utils/global_data.dart';
@@ -895,6 +896,7 @@ class ReplyItemGrpc extends StatelessWidget {
     required int index,
     required int length,
   }) {
+    final author = replyAuthor(childReply);
     final (padding, borderRadius) = _subReplyDecoration(index, length);
 
     void showMore() => showModalBottomSheet(
@@ -930,13 +932,14 @@ class ReplyItemGrpc extends StatelessWidget {
           TextSpan(
             children: [
               TextSpan(
-                text: childReply.member.name,
+                text: author.name,
                 style: TextStyle(color: colorScheme.primary),
                 recognizer: NoDeadlineTapGestureRecognizer()
                   ..onTap = () {
+                    if (author.mid <= Int64.ZERO) return;
                     feedBack();
                     Get.toNamed(
-                      '/member?mid=${childReply.member.mid}',
+                      '/member?mid=${author.mid}',
                     );
                   },
               ),
@@ -1286,6 +1289,7 @@ class ReplyItemGrpc extends StatelessWidget {
     required bool isSubReply,
   }) {
     late final message = item.content.message;
+    final author = replyAuthor(item);
     final ownerMid = Int64(Accounts.main.mid);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -1344,7 +1348,8 @@ class ReplyItemGrpc extends StatelessWidget {
             ),
           ),
         ],
-        if (ownerMid == upMid || ownerMid == item.member.mid)
+        if (ownerMid > Int64.ZERO &&
+            (ownerMid == upMid || ownerMid == author.mid))
           ListTile(
             onTap: () async {
               Get.back();
@@ -1358,9 +1363,9 @@ class ReplyItemGrpc extends StatelessWidget {
                       TextSpan(
                         children: [
                           const TextSpan(text: '确定删除这条评论吗？\n\n'),
-                          if (ownerMid != item.member.mid) ...[
+                          if (ownerMid != author.mid) ...[
                             TextSpan(
-                              text: '@${item.member.name}',
+                              text: '@${author.name}',
                               style: TextStyle(color: colorScheme.primary),
                             ),
                             const TextSpan(text: ':\n'),

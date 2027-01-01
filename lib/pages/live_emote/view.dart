@@ -117,24 +117,50 @@ class _LiveEmotePanelState extends State<LiveEmotePanel>
                                       widget.onSendEmoticonUnique(e);
                                     }
                                   },
-                                  child: emoteTooltipBuilder(
-                                    enable: true,
-                                    size: 70,
-                                    colorScheme: theme.colorScheme,
-                                    url: e.url,
-                                    emote: e.emoji,
-                                    triggerMode: kTriggerMode,
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(6),
-                                      child: NetworkImgLayer(
-                                        fit: BoxFit.contain,
-                                        src: e.url,
-                                        width: width,
-                                        height: height,
-                                        type: ImageType.emote,
-                                        quality: item.pkgType == 3 ? 1 : 80,
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      emoteTooltipBuilder(
+                                        enable: true,
+                                        size: 70,
+                                        colorScheme: theme.colorScheme,
+                                        url: e.url,
+                                        emote: e.emoji,
+                                        triggerMode: kTriggerMode,
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(6),
+                                          child: NetworkImgLayer(
+                                            fit: BoxFit.contain,
+                                            src: e.url,
+                                            width: width,
+                                            height: height,
+                                            type: ImageType.emote,
+                                            quality: item.pkgType == 3 ? 1 : 80,
+                                          ),
+                                        ),
                                       ),
-                                    ),
+                                      if (!e.canSend)
+                                        Positioned(
+                                          right: 1,
+                                          bottom: 1,
+                                          child: IgnorePointer(
+                                            child: DecoratedBox(
+                                              decoration: BoxDecoration(
+                                                color:
+                                                    theme.colorScheme.surface,
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: Icon(
+                                                Icons.lock_outline,
+                                                size: 14,
+                                                color:
+                                                    theme.colorScheme.onSurface,
+                                                semanticLabel: '未解锁',
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
                                   ),
                                 ),
                               );

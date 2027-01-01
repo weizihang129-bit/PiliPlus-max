@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 
@@ -24,6 +25,7 @@ void main() {
     Hive.init(tempDir.path);
     GStorage.regAdapter();
     GStorage.setting = await Hive.openBox<dynamic>('setting');
+    await GStorage.setting.put(SettingBoxKey.buvid, 'test-buvid');
     GStorage.video = await Hive.openBox<dynamic>('video');
     GStorage.localCache = await Hive.openBox<dynamic>('localCache');
     Accounts.account = await Hive.openBox<LoginAccount>('account');

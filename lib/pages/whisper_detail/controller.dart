@@ -8,6 +8,7 @@ import 'package:PiliPlus/grpc/im.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/msg.dart';
 import 'package:PiliPlus/pages/common/common_list_controller.dart';
+import 'package:PiliPlus/pages/whisper_detail/read_cursor.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
@@ -47,13 +48,8 @@ class WhisperDetailController extends CommonListController<RspSessionMsg, Msg> {
     List<Msg> msgs = response.response.messages;
     if (msgs.isNotEmpty) {
       msgSeqno = msgs.last.msgSeqno;
-      if (msgs.length == 1 &&
-          msgs.last.msgType == 18 &&
-          msgs.last.msgSource == 18) {
-        //{content: [{"text":"对方主动回复或关注你前，最多发送1条消息","color_day":"#9499A0","color_nig":"#9499A0"}]}
-      } else {
-        ackSessionMsg(msgs.last.msgSeqno.toInt());
-      }
+      final cursor = newestReadCursor(msgs, isRefresh: isRefresh);
+      if (cursor != null) ackSessionMsg(cursor);
       msgs.removeWhere((e) => e.msgType == MsgType.EN_MSG_TYPE_DRAW_BACK.value);
       eInfos ??= <EmotionInfo>[];
       eInfos!.addAll(response.response.eInfos);

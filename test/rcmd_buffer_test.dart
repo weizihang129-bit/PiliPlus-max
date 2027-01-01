@@ -51,6 +51,17 @@ class _Feed extends GetxController with RcmdBuffer<BaseVideoItemModel> {
 }
 
 void main() {
+  test('首次无缓存失败，重试仍从第一页开始', () async {
+    var fail = true;
+    final feed = _Feed((_) => fail ? Error('offline') : _batch(5, 1));
+    await feed.onRefresh();
+    expect(feed.loadingState.value, isA<Error>());
+    expect(feed.more.value, RcmdMore.failed);
+    fail = false;
+    await feed.onRefresh();
+    expect(feed.requests, [0, 0]);
+    expect(feed.visible, [5]);
+  });
   test('隐藏时首批全被屏蔽，回来后从下一页继续', () async {
     final feed = _Feed((page) => _batch(8, page == 0 ? 0 : 2))..active = false;
     await feed.onRefresh();
