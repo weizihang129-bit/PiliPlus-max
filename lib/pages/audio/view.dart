@@ -461,79 +461,96 @@ class _AudioPageState extends State<AudioPage> {
       ),
       builder: (context) {
         final colorScheme = ColorScheme.of(context);
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            InkWell(
-              onTap: Get.back,
-              borderRadius: Style.bottomSheetRadius,
-              child: SizedBox(
-                height: 35,
-                child: Center(
-                  child: Container(
-                    width: 32,
-                    height: 3,
-                    decoration: BoxDecoration(
-                      color: colorScheme.outline,
-                      borderRadius: const BorderRadius.all(
-                        Radius.circular(3),
+        return SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              InkWell(
+                onTap: Get.back,
+                borderRadius: Style.bottomSheetRadius,
+                child: SizedBox(
+                  height: 35,
+                  child: Center(
+                    child: Container(
+                      width: 32,
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: colorScheme.outline,
+                        borderRadius: const BorderRadius.all(
+                          Radius.circular(3),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-            Padding(
-              padding: EdgeInsets.only(
-                top: 12,
-                left: 20,
-                right: 20,
-                bottom: MediaQuery.viewPaddingOf(context).bottom + 20,
-              ),
-              child: Column(
-                spacing: 12,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Builder(
-                    builder: (context) => Column(
-                      spacing: 12,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('播放倍速(${_controller.speed})'),
-                        Slider(
-                          padding: EdgeInsets.zero,
-                          min: 0.5,
-                          max: 2.0,
-                          divisions: 15,
-                          value: _controller.speed,
-                          onChanged: (value) {
-                            _controller.speed = value.toPrecision(1);
-                            (context as Element).markNeedsBuild();
-                          },
-                          onChangeEnd: (_) =>
-                              _controller.setSpeed(_controller.speed),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Text('播放模式'),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: PlayRepeat.values
-                        .take(4)
-                        .map(
-                          (e) => _playModeWidget(
-                            colorScheme: colorScheme,
-                            playMode: e,
+              Padding(
+                padding: EdgeInsets.only(
+                  top: 12,
+                  left: 20,
+                  right: 20,
+                  bottom: MediaQuery.viewPaddingOf(context).bottom + 20,
+                ),
+                child: Column(
+                  spacing: 12,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Builder(
+                      builder: (context) => Column(
+                        spacing: 12,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('播放倍速(${_controller.speed})'),
+                          Slider(
+                            padding: EdgeInsets.zero,
+                            min: 0.5,
+                            max: 2.0,
+                            divisions: 15,
+                            value: _controller.speed,
+                            onChanged: (value) {
+                              _controller.speed = value.toPrecision(1);
+                              (context as Element).markNeedsBuild();
+                            },
+                            onChangeEnd: (_) =>
+                                _controller.setSpeed(_controller.speed),
                           ),
-                        )
-                        .toList(),
-                  ),
-                ],
+                        ],
+                      ),
+                    ),
+                    Obx(
+                      () => SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('下一首优先播放下一分段'),
+                        subtitle: const Text('没有下一分段时切换到下一首，自动连播不变'),
+                        value: _controller.nextPartFirst.value,
+                        onChanged: (value) {
+                          _controller.nextPartFirst.value = value;
+                          GStorage.setting.put(
+                            SettingBoxKey.audioNextPartFirst,
+                            value,
+                          );
+                        },
+                      ),
+                    ),
+                    const Text('播放模式'),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: PlayRepeat.values
+                          .take(4)
+                          .map(
+                            (e) => _playModeWidget(
+                              colorScheme: colorScheme,
+                              playMode: e,
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         );
       },
     );

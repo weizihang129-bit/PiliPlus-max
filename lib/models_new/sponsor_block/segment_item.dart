@@ -21,6 +21,44 @@ class SegmentItemModel {
     this.votes,
   });
 
+  // A malformed entry must not discard the other, independently valid clips.
+  static List<SegmentItemModel> parseRemote(List<dynamic> entries) {
+    final result = <SegmentItemModel>[];
+    for (final entry in entries) {
+      if (entry is! Map<String, dynamic>) continue;
+      final times = entry['segment'];
+      if (times is! List || times.length != 2) continue;
+      final start = times[0];
+      final end = times[1];
+      if (start is! num ||
+          end is! num ||
+          !start.isFinite ||
+          !end.isFinite ||
+          start < 0 ||
+          end < start ||
+          !(end * 1000).isFinite) {
+        continue;
+      }
+      if (entry['category'] is! String || entry['UUID'] is! String) continue;
+      final cid = entry['cid'];
+      if (cid != null && cid is! String && cid is! int) continue;
+      if (entry['actionType'] != null && entry['actionType'] is! String) {
+        continue;
+      }
+      if (entry['votes'] != null && entry['votes'] is! int) continue;
+      final duration = entry['videoDuration'];
+      if (duration != null &&
+          (duration is! num || !(duration * 1000).isFinite)) {
+        continue;
+      }
+      final item = SegmentItemModel.fromJson(
+        cid is int ? {...entry, 'cid': cid.toString()} : entry,
+      );
+      result.add(item);
+    }
+    return result;
+  }
+
   factory SegmentItemModel.fromJson(Map<String, dynamic> json) =>
       SegmentItemModel(
         cid: json["cid"],

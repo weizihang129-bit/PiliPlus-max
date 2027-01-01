@@ -505,9 +505,9 @@ class ImageGridRenderObjectElement extends RenderObjectElement {
     final isSingle = length == 1;
     final isFour = length == 4;
     if (length == 2) {
-      imageWidth = imageHeight = (maxWidth - space) / 2;
+      imageWidth = imageHeight = math.max(0.0, maxWidth - space) / 2;
     } else {
-      imageHeight = imageWidth = (maxWidth - 2 * space) / 3;
+      imageHeight = imageWidth = math.max(0.0, maxWidth - 2 * space) / 3;
       if (isSingle) {
         final img = picArr.first;
         final width = img.width;
@@ -609,7 +609,9 @@ class ImageGridRenderObjectElement extends RenderObjectElement {
     }
 
     final VoidCallback? callback =
-        _needsBuild || (layoutInfo != _previousLayoutInfo)
+        // Only the available width feeds _calcGridInfo. A height-only
+        // viewport change still lays out the children without rebuilding them.
+        _needsBuild || layoutInfo.maxWidth != _previousLayoutInfo?.maxWidth
         ? updateChildCallback
         : null;
     owner!.buildScope(this, callback);

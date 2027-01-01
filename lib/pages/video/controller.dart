@@ -264,19 +264,16 @@ class VideoDetailController extends GetxController
     try {
       var width = firstVideo.width;
       var height = firstVideo.height;
-      if (width == null || height == null) {
+      if (width == null || width <= 0 || height == null || height <= 0) {
         if (isUgc && !isFileSource) {
           final cid = this.cid.value;
           final part = ugcIntroCtr.videoDetail.value.pages?.firstWhereOrNull(
             (e) => e.cid == cid,
           );
-          if (part != null) {
-            final dimension = part.dimension!;
-            width = dimension.width!;
-            height = dimension.height!;
-          } else {
-            return;
-          }
+          final dimension = part?.dimension;
+          if (dimension == null || !dimension.hasSize) return;
+          width = dimension.width!;
+          height = dimension.height!;
         } else {
           return;
         }

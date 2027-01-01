@@ -68,7 +68,11 @@ abstract final class SponsorBlock {
 
     if (res.statusCode == 200) {
       if (res.data case final List list) {
-        return Success(list.map((i) => SegmentItemModel.fromJson(i)).toList());
+        final segments = SegmentItemModel.parseRemote(list);
+        if (list.isNotEmpty && segments.isEmpty) {
+          return const Error('跳过片段数据无效');
+        }
+        return Success(segments);
       }
     }
     return getErrMsg(res);

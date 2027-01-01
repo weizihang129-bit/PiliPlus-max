@@ -19,6 +19,7 @@ import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/audio_normalization.dart';
 import 'package:PiliPlus/models/video/play/url.dart' as http_model show Volume;
+import 'package:PiliPlus/pages/audio/next_part.dart';
 import 'package:PiliPlus/pages/common/common_intro_controller.dart'
     show FavMixin;
 import 'package:PiliPlus/pages/dynamics_repost/view.dart';
@@ -98,6 +99,8 @@ class AudioController extends GetxController
   }
 
   late final Rx<PlayRepeat> playMode = Pref.audioPlayMode.obs;
+  late final nextPartFirst =
+      (GStorage.setting.get(SettingBoxKey.audioNextPartFirst) == true).obs;
 
   @override
   late final isLogin = Accounts.main.isLogin;
@@ -728,12 +731,12 @@ class AudioController extends GetxController
   }
 
   bool playNext({bool nextPart = false}) {
-    if (nextPart) {
+    if (nextPart || nextPartFirst.value) {
       if (audioItem.value case DetailItem(:final parts)) {
         if (parts.length > 1) {
           final subId = this.subId.firstOrNull;
-          final nextIndex = parts.indexWhere((e) => e.subId == subId) + 1;
-          if (nextIndex != 0 && nextIndex < parts.length) {
+          final nextIndex = nextAudioPartIndex(parts, subId, (e) => e.subId);
+          if (nextIndex != null) {
             final nextPart = parts[nextIndex];
             oid = nextPart.oid;
             this.subId = [nextPart.subId];

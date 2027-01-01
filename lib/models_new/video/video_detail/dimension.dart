@@ -2,15 +2,16 @@ class Dimension {
   int? width;
   int? height;
 
+  bool get hasSize => (width ?? 0) > 0 && (height ?? 0) > 0;
+
   bool? get cacheWidth {
-    if (width != null && height != null) {
+    if (hasSize) {
       return width! <= height!;
     }
     return null;
   }
 
-  bool get isVertical =>
-      width != null && height != null ? height! > width! : false;
+  bool get isVertical => hasSize && height! > width!;
 
   Dimension({this.width, this.height});
 

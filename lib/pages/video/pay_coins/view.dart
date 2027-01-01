@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show tabBarScrollPhysics;
 import 'package:PiliPlus/pages/common/publish/publish_route.dart';
+import 'package:PiliPlus/pages/video/pay_coins/coin_effect_frame.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/size_ext.dart';
 import 'package:PiliPlus/utils/extension/widget_ext.dart';
@@ -278,14 +279,6 @@ class _PayCoinsPageState extends State<PayCoinsPage>
     clipBehavior: Clip.none,
     alignment: Alignment.center,
     children: [
-      if (_hasCopyright)
-        Obx(() {
-          final index = _thunderIndex.value;
-          return Offstage(
-            offstage: index == -1 || index == 3,
-            child: Image.asset(_thunderImages[index.clamp(0, 2)]),
-          );
-        }),
       Align(
         alignment: Alignment.bottomCenter,
         child: Listener(
@@ -299,6 +292,20 @@ class _PayCoinsPageState extends State<PayCoinsPage>
                   clipBehavior: Clip.none,
                   alignment: Alignment.center,
                   children: [
+                    Positioned.fill(
+                      child: CoinEffectFrame(
+                        child: Obx(() {
+                          final index = _thunderIndex.value;
+                          if (index < 0 || index >= _thunderImages.length) {
+                            return const SizedBox.shrink();
+                          }
+                          return Image.asset(
+                            _thunderImages[index],
+                            fit: BoxFit.contain,
+                          );
+                        }),
+                      ),
+                    ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 28),
                       child: SizedBox(

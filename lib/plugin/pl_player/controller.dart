@@ -1080,6 +1080,12 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           video: onlyPlayAudio.value ? null : dataSource.videoSource,
           audio: dataSource.audioSource,
         ),
+      if (Platform.isAndroid && !isLive && dataSource is NetworkSource)
+        ...androidVodRangeOptions(
+          video: dataSource.videoSource,
+          audio: dataSource.audioSource,
+          onlyAudio: onlyPlayAudio.value,
+        ),
       'video-rotate': ?rotate?.toString(),
     };
 

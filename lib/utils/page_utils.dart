@@ -547,7 +547,9 @@ abstract final class PageUtils {
       'title': ?title,
       'progress': ?progress,
       'videoType': videoType,
-      'isVertical': dimension?.isVertical ?? isVertical,
+      'isVertical': dimension != null && dimension.hasSize
+          ? dimension.isVertical
+          : isVertical,
       'heroTag': Utils.makeHeroTag(cid),
       rootRpIdKey: ?rootRpId,
       secondRpIdKey: ?secondRpId,
@@ -632,6 +634,7 @@ abstract final class PageUtils {
             seasonId: response.seasonId!,
             epId: episode.epId!,
             cover: episode.cover,
+            dimension: episode.dimension,
             title: episode.title,
             progress: progress,
             extraArguments: {
@@ -687,6 +690,7 @@ abstract final class PageUtils {
             seasonId: response.seasonId!,
             epId: episode.id!,
             cover: episode.cover,
+            dimension: episode.dimension,
             progress: progress,
             extraArguments: {
               'pgcItem': response,

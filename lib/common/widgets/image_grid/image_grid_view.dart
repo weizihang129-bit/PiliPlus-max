@@ -43,8 +43,10 @@ class ImageModel {
     required this.url,
     this.liveUrl,
   }) {
-    this.width = width == null || width == 0 ? 1 : width;
-    this.height = height == null || height == 0 ? 1 : height;
+    this.width = width == null || !width.isFinite || width <= 0 ? 1 : width;
+    this.height = height == null || !height.isFinite || height <= 0
+        ? 1
+        : height;
   }
 
   late num width;
