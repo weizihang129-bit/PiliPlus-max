@@ -1,3 +1,4 @@
+import 'package:PiliPlus/pages/live_room/widgets/like_button.dart';
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
@@ -43,7 +44,6 @@ import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/size_ext.dart';
-import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/max_screen_size.dart';
 import 'package:PiliPlus/utils/mobile_observer.dart';
@@ -898,74 +898,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
                 const Expanded(
                   child: Text('发送弹幕', style: TextStyle(color: baseWhite)),
                 ),
-                Builder(
-                  builder: (context) {
-                    final isLogin = kDebugMode || liveController.isMainLogin;
-                    final colorScheme = ColorScheme.of(context);
-                    return Material(
-                      type: MaterialType.transparency,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          InkWell(
-                            overlayColor: _overlayColor(colorScheme),
-                            customBorder: const CircleBorder(),
-                            onTap: isLogin
-                                ? null
-                                : liveController.toastNotLogin,
-                            onTapDown: isLogin
-                                ? liveController.onLikeTapDown
-                                : null,
-                            onTapUp: isLogin
-                                ? liveController.onLikeTapUp
-                                : null,
-                            onTapCancel: isLogin
-                                ? liveController.onLikeTapUp
-                                : null,
-                            child: const SizedBox.square(
-                              dimension: 34,
-                              child: Icon(
-                                size: 22,
-                                color: baseWhite,
-                                Icons.thumb_up_off_alt,
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            left: 30,
-                            top: -12,
-                            child: Obx(() {
-                              final likeClickTime =
-                                  liveController.likeClickTime.value;
-                              if (likeClickTime == 0) {
-                                return const SizedBox.shrink();
-                              }
-                              return AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 160),
-                                transitionBuilder: (child, animation) {
-                                  return ScaleTransition(
-                                    scale: animation,
-                                    child: child,
-                                  );
-                                },
-                                child: Text(
-                                  key: ValueKey(likeClickTime),
-                                  'x$likeClickTime',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    color: colorScheme.isDark
-                                        ? colorScheme.primary
-                                        : colorScheme.inversePrimary,
-                                  ),
-                                ),
-                              );
-                            }),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
+                LiveLikeButton(liveController: liveController),
                 SizedBox(
                   width: 34,
                   height: 34,
@@ -1006,21 +939,6 @@ class _LiveRoomPageState extends State<LiveRoomPage>
     return child;
   }
 
-  WidgetStateProperty<Color?>? _overlayColor(ColorScheme colorScheme) =>
-      WidgetStateProperty.resolveWith((Set<WidgetState> states) {
-        final color = states.contains(WidgetState.selected)
-            ? colorScheme.primary
-            : colorScheme.onSurfaceVariant;
-        if (states.contains(WidgetState.pressed)) {
-          return color.withValues(alpha: 0.1);
-        } else if (states.contains(WidgetState.hovered)) {
-          return color.withValues(alpha: 0.08);
-        } else if (states.contains(WidgetState.focused)) {
-          return color.withValues(alpha: 0.1);
-        } else {
-          return Colors.transparent;
-        }
-      });
 }
 
 class _BorderIndicator extends LeafRenderObjectWidget {
@@ -1114,7 +1032,7 @@ class LiveDanmaku extends StatefulWidget {
     super.key,
     required this.liveRoomController,
     required this.plPlayerController,
-    this.isPipMode = false,
+    required this.isPipMode,
     required this.isFullScreen,
     required this.size,
   });

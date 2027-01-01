@@ -153,7 +153,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   bool get _shouldShowAiTab =>
       videoDetailController.isUgc &&
       ugcIntroController.enableAi &&
-      (!ugcIntroController.aiTabOnDemand || videoDetailController.aiTabRevealed);
+      (!ugcIntroController.aiTabOnDemand ||
+          videoDetailController.aiTabRevealed);
 
   Widget get aiSummaryTab => AiSummaryTabPage(
     controller: ugcIntroController,
@@ -171,6 +172,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
     introController = _initIntroCtr();
 
+    videoDetailController.playOwner = (
+      tag: heroTag,
+      type: introController.runtimeType,
+    );
     _setPlayCallBack();
 
     if (videoDetailController.removeSafeArea) {
@@ -259,7 +264,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   void _setPlayCallBack() {
     PlPlayerController.setPlayCallBack(
       playCallBack,
-      playOwner: (tag: heroTag, type: introController.runtimeType),
+      playOwner: videoDetailController.playOwner,
     );
   }
 
@@ -274,12 +279,15 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   // 播放器状态监听
   Future<void> playerListener(PlayerStatus status) async {
+    if (mounted) _overlayRevision.value++;
     final isPlaying = status.isPlaying;
     try {
       if (videoDetailController.scrollCtr.hasClients) {
         if (isPlaying) {
           if (!videoDetailController.isExpanding &&
-              videoDetailController.scrollCtr.offset != 0 &&
+              videoDetailController.videoHeight -
+                      videoDetailController.scrollCtr.offset <
+                  videoDetailController.minVideoHeight - 0.01 &&
               !videoDetailController.animationController.isAnimating) {
             videoDetailController.isExpanding = true;
             videoDetailController.animationController.forward(
@@ -375,7 +383,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     plPlayerController
       ..addStatusLister(playerListener)
       ..addPositionListener(positionListener);
-    if (plPlayerController.preInitPlayer) {
+    if (plPlayerController.preInitPlayer &&
+        plPlayerController.videoPlayerController != null) {
       if (plPlayerController.autoEnterFullScreen) {
         plPlayerController.triggerFullScreen();
       }
@@ -676,7 +685,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     if (videoDetailController.playedTime == null) {
       icon = Icons.play_arrow_rounded;
       playStat = '立即';
-    } else if (plPlayerController!.isCompleted) {
+    } else if (plPlayerController?.isCompleted == true) {
       icon = CustomIcons.replay_rounded;
       playStat = '重新';
     } else {
@@ -771,9 +780,12 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     );
   }
 
+  final _overlayRevision = 0.obs;
+
   Widget _buildHeaderOverlay() {
     return Obx(
       () {
+        _overlayRevision.value;
         final scrollRatio = videoDetailController.scrollRatio.value;
         if (scrollRatio == 0) {
           return const SizedBox.shrink();
@@ -1543,6 +1555,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   Widget videoPlayer({required double width, required double height}) {
     final isFullScreen = this.isFullScreen;
+
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -1553,7 +1566,11 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           ),
         ),
 
-        plPlayer(width: width, height: height),
+        plPlayer(
+          width: width,
+          height: height,
+          isPipMode: videoDetailController.plPlayerController.isDesktopPip,
+        ),
 
         if ((Platform.isAndroid || Platform.isWindows) &&
             !videoDetailController.isFileSource)

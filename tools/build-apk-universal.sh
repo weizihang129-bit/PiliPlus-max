@@ -38,7 +38,7 @@ echo "[1/3] flutter build apk --release (universal: arm + arm64)"
 # [2/3] 按项目既定命名复制一份带版本号的包到 out/。
 # 历史 2.2.1.13 起一直用 PiliPlus_max_<ver>_共存版_装这个.apk 投送，
 # 直接发 build/app/outputs/flutter-apk/app-release.apk 无法分辨版本。
-VER=$(grep -oE '"pili.name":"[0-9.]+"' pili_release.json | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' || true)
+VER=$(grep -oE '"pili.name":"[0-9.]+(-pre[0-9]*)?"' pili_release.json | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(-pre[0-9]*)?' || true)
 SRC=build/app/outputs/flutter-apk/app-release.apk
 if [ -z "$VER" ]; then
   echo "[2/3] ！无法从 pili_release.json 解析版本号，跳过改名"

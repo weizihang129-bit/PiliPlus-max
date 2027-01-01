@@ -490,7 +490,7 @@ class _GalleryViewerState extends State<GalleryViewer>
             }
             return child;
           },
-          loadingBuilder: loadingBuilder,
+          loadingBuilder: Pref.showImageViewProgress ? loadingBuilder : null,
           onDragStart: _onDragStart,
           onDragUpdate: _onDragUpdate,
           onDragEnd: _onDragEnd,

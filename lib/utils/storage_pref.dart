@@ -49,6 +49,8 @@ import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 
 abstract final class Pref {
+  static bool get showImageViewProgress =>
+      _setting.get(SettingBoxKey.showImageViewProgress, defaultValue: true);
   static final Box _setting = GStorage.setting;
   static final Box _video = GStorage.video;
   static final Box _localCache = GStorage.localCache;
@@ -1217,8 +1219,10 @@ abstract final class Pref {
   /// 「只算池内」模式需要知道服务端这批给了谁；冷启动还没进过动态页时
   /// 靠这里恢复上次的名单，避免退化成全量统计。
   static Set<int> get dynamicsUpPoolMids {
-    final raw =
-        _setting.get(SettingBoxKey.dynamicsUpPoolMids, defaultValue: '');
+    final raw = _setting.get(
+      SettingBoxKey.dynamicsUpPoolMids,
+      defaultValue: '',
+    );
     if (raw is! String || raw.isEmpty) return <int>{};
     return raw
         .split(',')

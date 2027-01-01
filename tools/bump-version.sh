@@ -6,12 +6,12 @@
 #   bash tools/bump-version.sh 49     # 指定小版本号（2.2.1.49）
 #
 # 规则：
-#   versionName = <上游版本前缀>.NN           展示给用户、关于页读它
+#   versionName = <上游版本前缀>.NN[-pre序号]           展示给用户、关于页读它
 #   versionCode = 2026120700 + NN     必须单调递增，否则 Android 拒绝覆盖安装
 #   同步三处：android/app/build.gradle.kts、pubspec.yaml、pili_release.json
 #   只允许用本脚本改版本，不要手改任何一处。
 set -e
-# 可选第二参数指定已核实的上游数字前缀，例如 98 2.2.2；默认沿用当前前缀。
+# 可选第二参数指定已核实的上游数字前缀，例如 98 2.2.2；可带 -pre 序号，默认沿用当前标记。
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 KTS="$ROOT/android/app/build.gradle.kts"
@@ -20,18 +20,23 @@ REL="$ROOT/pili_release.json"
 
 # 全局版本号基数：上游前缀变化时不重置。
 
-CURRENT=$(grep -oE 'versionName = "[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+"' "$KTS" | head -1 | cut -d '"' -f2)
+CURRENT=$(grep -oE 'versionName = "[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(-pre[0-9]*)?"' "$KTS" | head -1 | cut -d '"' -f2)
 if [ -z "$CURRENT" ]; then
   echo "无法从 build.gradle.kts 解析当前版本号"
   exit 1
 fi
-CUR=${CURRENT##*.}
-PREFIX=${2:-${CURRENT%.*}}
-if [[ ! "$PREFIX" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "上游版本前缀必须是 major.minor.patch"; exit 1
+STEM=${CURRENT%%-*}
+CUR=${STEM##*.}
+# Display suffix is independent from the numerical platform version.
+UP=${2:-${STEM%.*}${CURRENT#"$STEM"}}
+
+if [[ ! "$UP" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-pre[0-9]*)?$ ]]; then
+  echo "请使用已核实的上游版本，如 2.2.2-pre3 或 2.2.2" >&2; exit 1
 fi
+PREFIX=${UP%%-*}
+SUFFIX=${UP#"$PREFIX"}
 if [ -n "$1" ]; then
-  if [[ ! "$1" =~ ^[0-9]+$ ]]; then
+  if [[ ! "$1" =~ ^[0-9]{1,9}$ ]]; then
     echo "序号必须是非负整数"; exit 1
   fi
   NEW=$(printf '%02d' "$((10#$1))")
@@ -41,7 +46,7 @@ fi
 if (( 10#$NEW <= 10#$CUR )); then
   echo "小版本序号必须递增，不得重置或复用"; exit 1
 fi
-VERNAME="$PREFIX.$NEW"
+VERNAME="$PREFIX.$NEW$SUFFIX"
 VCODE=$((2026120700 + 10#$NEW))
 STAMP=$(date +%s)
 
@@ -56,7 +61,7 @@ if [ "$VCODE" -gt 2147483647 ]; then
   exit 1
 fi
 
-sed -i -E "s/versionName = \"[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+\"/versionName = \"$VERNAME\"/" "$KTS"
+sed -i -E "s/versionName = \"[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(-pre[0-9]*)?\"/versionName = \"$VERNAME\"/" "$KTS"
 sed -i "s/^version: .*/version: $PREFIX+$VCODE/" "$PUB"
 printf '{"pili.name":"%s","pili.code":%s,"pili.time":%s,"pili.hash":"%s","pili.lock":"%s"}\n' \
   "$VERNAME" "$VCODE" "$STAMP" "$HASH" "$LOCKMD5" > "$REL"

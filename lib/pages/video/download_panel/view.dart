@@ -20,6 +20,7 @@ import 'package:PiliPlus/pages/video/introduction/ugc/widgets/page.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
+
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -30,6 +31,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
+import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
@@ -66,6 +68,7 @@ class _DownloadPanelState extends State<DownloadPanel> {
   final ListController _listController = ListController();
 
   late final cidSet = widget.cidSet;
+  bool _audioOnly = false;
   VideoQuality _quality = VideoQuality.fromCode(Pref.defaultVideoQa);
   AudioQuality _audioQuality = AudioQuality.fromCode(Pref.defaultAudioQa);
 
@@ -119,9 +122,8 @@ class _DownloadPanelState extends State<DownloadPanel> {
         children: [
           Expanded(
             child: Row(
-              spacing: 12,
               children: [
-                Text('画质', style: textStyle),
+                Text('画质 ', style: textStyle),
                 Builder(
                   builder: (context) => PopupMenuButton<VideoQuality>(
                     initialValue: _quality,
@@ -131,16 +133,13 @@ class _DownloadPanelState extends State<DownloadPanel> {
                     },
                     itemBuilder: (context) => VideoQuality.values
                         .map(
-                          (e) => PopupMenuItem(
-                            value: e,
-                            child: Text(e.desc),
-                          ),
+                          (e) => PopupMenuItem(value: e, child: Text(e.desc)),
                         )
                         .toList(),
-                    child: _buildPopupMenuChild(_quality.desc),
+                    child: _buildPopupMenuChild(_quality.shortDesc),
                   ),
                 ),
-                Text('音质', style: textStyle),
+                Text('  音质 ', style: textStyle),
                 Builder(
                   builder: (context) => PopupMenuButton<AudioQuality>(
                     initialValue: _audioQuality,
@@ -150,16 +149,30 @@ class _DownloadPanelState extends State<DownloadPanel> {
                     },
                     itemBuilder: (context) => AudioQuality.values
                         .map(
-                          (e) => PopupMenuItem(
-                            value: e,
-                            child: Text(e.desc),
-                          ),
+                          (e) => PopupMenuItem(value: e, child: Text(e.desc)),
                         )
                         .toList(),
-                    child: _buildPopupMenuChild(_audioQuality.desc),
+                    child: _buildPopupMenuChild(_audioQuality.shortDesc),
                   ),
                 ),
               ],
+            ),
+          ),
+          Builder(
+            builder: (context) => iconButton(
+              size: 34,
+              iconSize: 20,
+              tooltip: '只缓存音频',
+              onPressed: () {
+                _audioOnly = !_audioOnly;
+                (context as Element).markNeedsBuild();
+              },
+              icon: Icon(
+                _audioOnly ? MdiIcons.musicCircle : MdiIcons.musicCircleOutline,
+                color: _audioOnly
+                    ? colorScheme.onSurfaceVariant
+                    : colorScheme.outline,
+              ),
             ),
           ),
           Builder(
@@ -250,42 +263,50 @@ class _DownloadPanelState extends State<DownloadPanel> {
                 listController: _listController,
                 itemBuilder: (context, index) {
                   final episode = episodes[index];
+                  final isCurr = index == widget.index;
                   final hasParts =
-                      episode is ugc.EpisodeItem && episode.pages!.length > 1;
-                  Widget child = _buildItem(
-                    index: index,
-                    hasParts: hasParts,
-                    episode: episode,
-                    isCurrentIndex: index == widget.index,
-                  );
-                  if (hasParts) {
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        child,
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 5,
-                          ),
-                          child: PagePanel(
-                            parts: episode.pages,
-                            cover: episode.arc?.pic,
-                            ugcIntroController: widget.ugcIntroController!,
-                            bvid: episode.bvid ?? IdUtils.av2bv(episode.aid!),
-                            cidSet: cidSet,
-                            onDownload: (part) => _onDownload(
-                              indexInSeason: index,
-                              episode: part,
-                              parent: episode,
+                      episode is ugc.EpisodeItem &&
+                      (episode.pages?.length ?? 0) > 1;
+                  return Builder(
+                    builder: (context) {
+                      Widget child = _buildItem(
+                        context,
+                        index: index,
+                        hasParts: hasParts,
+                        episode: episode,
+                        isCurrentIndex: isCurr,
+                      );
+                      if (hasParts) {
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            child,
+                            Padding(
+                              padding: const .symmetric(
+                                horizontal: 12,
+                                vertical: 5,
+                              ),
+                              child: PagePanel(
+                                parts: episode.pages,
+                                cover: episode.arc?.pic,
+                                ugcIntroController: widget.ugcIntroController!,
+                                bvid:
+                                    episode.bvid ?? IdUtils.av2bv(episode.aid!),
+                                cidSet: cidSet,
+                                onDownload: (part) => _onDownload(
+                                  indexInSeason: index,
+                                  episode: part,
+                                  parent: episode,
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                      ],
-                    );
-                  }
-                  return child;
+                          ],
+                        );
+                      }
+                      return child;
+                    },
+                  );
                 },
               ),
             ),
@@ -299,7 +320,6 @@ class _DownloadPanelState extends State<DownloadPanel> {
   bool _onDownload({
     required int indexInSeason,
     required ugc.BaseEpisodeItem episode,
-    bool isFromList = false,
     bool isDownloadAll = false,
     ugc.EpisodeItem? parent,
   }) {
@@ -310,19 +330,9 @@ class _DownloadPanelState extends State<DownloadPanel> {
       return false;
     }
 
-    if (cidSet.contains(cid)) {
-      if (kDebugMode) {
-        SmartDialog.showToast('downloaded');
-      }
-      return false;
-    }
-
     if (episode is ugc.EpisodeItem) {
-      final pages = episode.pages!;
+      final pages = episode.pages ?? const <Part>[];
       if (pages.length > 1) {
-        if (isFromList && kDebugMode) {
-          SmartDialog.showToast('hasParts');
-        }
         if (isDownloadAll) {
           for (int i = 0; i < pages.length; i++) {
             _onDownload(
@@ -337,6 +347,13 @@ class _DownloadPanelState extends State<DownloadPanel> {
       }
     }
 
+    if (cidSet.contains(cid)) {
+      if (kDebugMode) {
+        SmartDialog.showToast('downloaded');
+      }
+      return false;
+    }
+
     try {
       switch (episode) {
         case Part part:
@@ -347,6 +364,7 @@ class _DownloadPanelState extends State<DownloadPanel> {
             videoQuality: _quality,
             audioQuality: _audioQuality,
             seasonInfo: widget.videoDetail?.seasonInfo(indexInSeason),
+            audioOnly: _audioOnly,
           );
           break;
         case ugc.EpisodeItem episode:
@@ -357,6 +375,7 @@ class _DownloadPanelState extends State<DownloadPanel> {
             videoQuality: _quality,
             audioQuality: _audioQuality,
             seasonInfo: widget.videoDetail?.seasonInfo(indexInSeason),
+            audioOnly: _audioOnly,
           );
           break;
         case pgc.EpisodeItem episode:
@@ -366,6 +385,7 @@ class _DownloadPanelState extends State<DownloadPanel> {
             episode: episode,
             quality: _quality,
             audioQuality: _audioQuality,
+            audioOnly: _audioOnly,
           );
           break;
       }
@@ -378,7 +398,8 @@ class _DownloadPanelState extends State<DownloadPanel> {
     return false;
   }
 
-  Widget _buildItem({
+  Widget _buildItem(
+    BuildContext parentContext, {
     required int index,
     required bool hasParts,
     required bool isCurrentIndex,
@@ -447,10 +468,29 @@ class _DownloadPanelState extends State<DownloadPanel> {
               type: MaterialType.transparency,
               child: InkWell(
                 onTap: () {
+                  if (hasParts) {
+                    showConfirmDialog(
+                      context: context,
+                      title: const Text(
+                        '\u786e\u5b9a\u7f13\u5b58\u5168\u90e8\u5206 P?',
+                      ),
+                      onConfirm: () {
+                        if (context.mounted &&
+                            _onDownload(
+                              indexInSeason: index,
+                              episode: episode,
+                              isDownloadAll: true,
+                            )) {
+                          (context as Element).markNeedsBuild();
+                        }
+                      },
+                    );
+                    return;
+                  }
                   if (_onDownload(
                     indexInSeason: index,
                     episode: episode,
-                    isFromList: true,
+                    isDownloadAll: hasParts,
                   )) {
                     (context as Element).markNeedsBuild();
                   }

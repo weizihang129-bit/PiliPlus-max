@@ -245,9 +245,9 @@ class WindowsTitleBar extends StatelessWidget {
                     ),
                   ),
                   // 拖动区：拖动移动窗口、双击最大化/还原、右键系统菜单。
-                  const Expanded(
+                  Expanded(
                     child: DragToMoveArea(
-                      child: SizedBox.expand(),
+                      child: const SizedBox.expand(),
                     ),
                   ),
                   if (searchWidth > 0) ...[
