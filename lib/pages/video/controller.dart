@@ -44,6 +44,7 @@ import 'package:PiliPlus/pages/video/introduction/pgc/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/pages/video/medialist/view.dart';
 import 'package:PiliPlus/pages/video/note/view.dart';
+import 'package:PiliPlus/pages/video/pending_play.dart';
 import 'package:PiliPlus/pages/video/post_panel/view.dart';
 import 'package:PiliPlus/pages/video/send_danmaku/view.dart';
 import 'package:PiliPlus/pages/video/widgets/header_control.dart';
@@ -896,6 +897,7 @@ class VideoDetailController extends GetxController
   }
 
   bool isQuerying = false;
+  final pendingPlay = PendingPlay();
 
   final languages = Rxn<List<LanguageItem>>();
   final currLang = Rxn<String>();
@@ -951,15 +953,20 @@ class VideoDetailController extends GetxController
     }
     isQuerying = true;
     _sourceGeneration++;
+    final requestedCid = cid.value;
+    var ready = false;
     try {
-      await _queryVideoUrl(fromReset, autoFullScreenFlag);
+      ready = await _queryVideoUrl(fromReset, autoFullScreenFlag);
     } finally {
       isQuerying = false;
+      pendingPlay.finish(
+        ready && !isClosed && requestedCid == cid.value && !_autoPlay.value,
+      );
     }
   }
 
   @pragma('vm:prefer-inline')
-  Future<void> _queryVideoUrl(bool fromReset, bool autoFullScreenFlag) async {
+  Future<bool> _queryVideoUrl(bool fromReset, bool autoFullScreenFlag) async {
     if (plPlayerController.enableSponsorBlock && isBlock && !fromReset) {
       querySponsorBlock(bvid: bvid, cid: cid.value);
     }
@@ -1061,7 +1068,7 @@ class VideoDetailController extends GetxController
           currentDecodeFormats = VideoDecodeFormatType.AVC;
           currentVideoQa.value = videoQuality;
           await initPlayerIfNeeded(autoFullScreenFlag);
-          return;
+          return true;
         } else {
           SmartDialog.showToast('视频资源不存在');
           _autoPlay.value = false;
@@ -1069,7 +1076,7 @@ class VideoDetailController extends GetxController
           if (plPlayerController.isFullScreen.value) {
             plPlayerController.triggerFullScreen(status: false);
           }
-          return;
+          return false;
         }
       }
 
@@ -1080,7 +1087,7 @@ class VideoDetailController extends GetxController
           'bvid: $bvid, cid: $cid, seasonId: $seasonId, epId: $epId, '
           'videoType: $_actualVideoType',
         );
-        return;
+        return false;
       }
       final cacheVideoQa = plPlayerController.cacheVideoQa!;
       final (
@@ -1114,6 +1121,7 @@ class VideoDetailController extends GetxController
         audioUrl = '';
       }
       await initPlayerIfNeeded(autoFullScreenFlag);
+      return true;
     } else {
       _autoPlay.value = false;
       videoState.value = false;
@@ -1121,6 +1129,7 @@ class VideoDetailController extends GetxController
         plPlayerController.triggerFullScreen(status: false);
       }
       result.toast();
+      return false;
     }
   }
 
@@ -1392,6 +1401,7 @@ class VideoDetailController extends GetxController
 
   @override
   void onClose() {
+    pendingPlay.cancel();
     _sourceGeneration++;
     cid.close();
     if (isFileSource) {
@@ -1410,6 +1420,7 @@ class VideoDetailController extends GetxController
   }
 
   void onReset({bool isStein = false}) {
+    pendingPlay.cancel();
     _sourceGeneration++;
     if (isFileSource) {
       cacheLocalProgress();

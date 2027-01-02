@@ -1081,6 +1081,12 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           audio: dataSource.audioSource,
         ),
       if (Platform.isAndroid && !isLive && dataSource is NetworkSource)
+        if (!onlyPlayAudio.value)
+          ...androidDashReadOptions(
+            dataSource.videoSource,
+            dataSource.audioSource,
+          ),
+      if (Platform.isAndroid && !isLive && dataSource is NetworkSource)
         ...androidVodRangeOptions(
           video: dataSource.videoSource,
           audio: dataSource.audioSource,

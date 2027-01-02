@@ -15,6 +15,31 @@ void main() {
   const b = 'https://upos-sz-mirrorali.bilivideo.com/v.m4s';
   Map<String, String> opts(String video, String? audio, [bool only = false]) =>
       androidVodRangeOptions(video: video, audio: audio, onlyAudio: only);
+  test(
+    'Android mirror reads reuse connections without forcing range sizes',
+    () {
+      for (final track in [b, b.replaceFirst('.com/', '.com:4483/')]) {
+        final options = androidDashReadOptions(track, b);
+        expect(
+          options['stream-lavf-o'],
+          '"multiple_requests=1,short_seek_size=65536"',
+        );
+        expect(options['demuxer-hysteresis-secs'], '0');
+      }
+      for (final bad in [
+        a,
+        'bad',
+        b.replaceFirst('.com', '.com.fake'),
+        b.replaceFirst('https', 'http'),
+        b.replaceFirst('m4s', 'mp4'),
+        b.replaceFirst('.com/', '.com:1234/'),
+        '$b#fragment',
+      ]) {
+        expect(androidDashReadOptions(bad, b), isEmpty);
+        expect(androidDashReadOptions(b, bad), isEmpty);
+      }
+    },
+  );
   test('安卓只对实际全为目标线路的音视频启用分段', () {
     for (final o in [
       opts(a, a),
@@ -23,7 +48,9 @@ void main() {
       opts(b, a, true),
       opts(a, null, true),
     ]) {
-      expect(o, {'stream-lavf-o': 'request_size=4194304'});
+      expect(o, {
+        'stream-lavf-o': '"request_size=4194304,multiple_requests=1"',
+      });
     }
     for (final o in [
       opts(a, b),

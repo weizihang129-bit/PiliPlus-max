@@ -10,8 +10,10 @@ class StartupCover extends StatefulWidget {
     required this.builder,
     this.progress,
     this.hasPicture,
+    this.guardSlowStart = false,
   });
 
+  final bool guardSlowStart;
   final Future<void>? firstFrame;
   final WidgetBuilder builder;
   // A recycled texture or a desktop resize can signal readiness too early.
@@ -23,7 +25,7 @@ class StartupCover extends StatefulWidget {
 }
 
 class _StartupCoverState extends State<StartupCover> {
-  late final Timer _timeout;
+  late Timer _timeout;
   late final Timer _delay;
   StreamSubscription<Duration>? _positions;
   int _generation = 0;
@@ -34,7 +36,15 @@ class _StartupCoverState extends State<StartupCover> {
   @override
   void initState() {
     super.initState();
-    _timeout = Timer(const Duration(seconds: 4), _hide);
+    // A slow network resume can exceed four seconds before any frame exists.
+    // Retain a bounded escape for missing callbacks or a stalled decoder.
+    _timeout = Timer(const Duration(seconds: 4), () {
+      if (!widget.guardSlowStart || widget.hasPicture?.call() == true) {
+        _hide();
+        return;
+      }
+      _timeout = Timer(const Duration(seconds: 16), _hide);
+    });
     _delay = Timer(const Duration(milliseconds: 800), () {
       setState(() => _slow = true);
     });

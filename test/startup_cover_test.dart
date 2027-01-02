@@ -11,15 +11,37 @@ void main() {
   Widget build(
     Future<void>? frame, {
     int cid = 1,
+    bool android = false,
     Stream<Duration>? progress,
   }) => MaterialApp(
     home: StartupCover(
       key: ValueKey(cid),
+      guardSlowStart: android,
       firstFrame: frame,
       progress: progress,
       builder: (_) => const SizedBox(key: cover),
     ),
   );
+  testWidgets('slow Android resume covers the gap until a late frame', (
+    t,
+  ) async {
+    final frame = Completer<void>();
+    await t.pumpWidget(build(frame.future, android: true));
+    await t.pump(const Duration(seconds: 10));
+    expect(find.byKey(cover), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    frame.complete();
+    await t.pumpAndSettle();
+    expect(find.byKey(cover), findsNothing);
+  });
+
+  testWidgets('missing Android frame still has a bounded fallback', (t) async {
+    await t.pumpWidget(build(null, android: true));
+    await t.pump(const Duration(seconds: 4));
+    await t.pump(const Duration(seconds: 16));
+    expect(find.byKey(cover), findsNothing);
+  });
+
   testWidgets(
     'cover stays through setup and disappears on the current first frame',
     (tester) async {

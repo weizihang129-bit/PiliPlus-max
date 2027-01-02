@@ -361,11 +361,24 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     plPlayerController!.play();
   }
 
+  void _queueManualPlay() {
+    if (Platform.isAndroid && !videoDetailController.autoPlay) {
+      videoDetailController.pendingPlay.request(() {
+        if (mounted &&
+            isShowing &&
+            ModalRoute.of(context)?.isCurrent == true &&
+            PlPlayerController.playOwner == videoDetailController.playOwner) {
+          handlePlay();
+        }
+      });
+    }
+  }
+
   /// 未开启自动播放时触发播放
   Future<void>? handlePlay() {
     if (!videoDetailController.isFileSource) {
       if (videoDetailController.isQuerying) {
-        if (kDebugMode) debugPrint('handlePlay: querying');
+        _queueManualPlay();
         return null;
       }
       if (videoDetailController.videoUrl == null ||
@@ -373,6 +386,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         if (kDebugMode) {
           debugPrint('handlePlay: videoUrl/audioUrl not initialized');
         }
+        _queueManualPlay();
         videoDetailController.queryVideoUrl();
         return null;
       }
@@ -440,6 +454,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   void didPushNext() {
     super.didPushNext();
     isShowing = false;
+    videoDetailController.pendingPlay.cancel();
 
     removeObserverMobile(this);
 
@@ -796,9 +811,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             onTap: () {
               if (!videoDetailController.isFileSource) {
                 if (videoDetailController.isQuerying) {
-                  if (kDebugMode) {
-                    debugPrint('handlePlay: querying');
-                  }
+                  _queueManualPlay();
                   return;
                 }
                 if (videoDetailController.videoUrl == null ||
@@ -806,6 +819,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   if (kDebugMode) {
                     debugPrint('handlePlay: videoUrl/audioUrl not initialized');
                   }
+                  _queueManualPlay();
                   videoDetailController.queryVideoUrl();
                   return;
                 }
@@ -1598,6 +1612,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                 final native = attached ? player.videoPlayerController : null;
                 return StartupCover(
                   key: ValueKey(cid),
+                  guardSlowStart: Platform.isAndroid,
                   firstFrame: attached ? source?.frame : null,
                   progress: Platform.isWindows || source?.reused == true
                       ? native?.stream.position
